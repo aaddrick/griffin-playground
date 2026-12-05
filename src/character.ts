@@ -56,7 +56,7 @@ export class Character extends Ent {
       parts: [
         { role: 'hips', x: 0, y: 0, shape: 'box', w: 30, h: 22, r: 9, density: 1.2 },
         { role: 'chest', x: 0, y: -26, shape: 'box', w: 36, h: 34, r: 12, density: 1.2 },
-        { role: 'head', x: 0, y: -66, shape: 'ball', r: 23, density: 0.8 },
+        { role: 'head', x: 0, y: -72, shape: 'ball', r: 31, density: 0.44 },
         ...(['L', 'R'] as const).flatMap((sd) => {
           const sx = sd === 'L' ? -1 : 1;
           return [
@@ -306,10 +306,12 @@ export class Character extends Ent {
       if (d.role === 'chest') g.ellipse(0, 3 * s, 10 * s, 11 * s).fill({ color: 0xffffff, alpha: 0.35 });
       if (d.role === 'hips') g.roundRect(-w / 2 + 3 * s, -h / 2 + 3 * s, w - 6 * s, 5 * s, 2 * s).fill({ color: dk, alpha: 0.25 });
     } else if (d.shape === 'capsule') {
-      const r = d.r * s, len = d.len! * s;
-      g.roundRect(-r, -len / 2 - r, r * 2, len + r * 2, r).fill(shade(c, -15)).stroke(st);
-      g.roundRect(-r + 2.5 * s, -len / 2 - r + 3 * s, 3 * s, len, 1.5 * s).fill({ color: lt, alpha: 0.6 });
-      if (d.role.startsWith('lArm')) g.circle(0, len / 2 + r * 0.6, r * 1.05).fill(shade(c, 10)).stroke(st);
+      // drawn about 1.4x thicker than the collider so rotated limbs stay chunky in pixels
+      const r = d.r * s * 1.4, len = d.len! * s;
+      const lst = { width: 4.5 * s, color: shade(c, -80) };
+      g.roundRect(-r, -len / 2 - r, r * 2, len + r * 2, r).fill(shade(c, -15)).stroke(lst);
+      g.rect(-r + 4 * s, -len / 2 - r + 5 * s, 4 * s, len).fill(lt);
+      if (d.role.startsWith('lArm')) g.circle(0, len / 2 + r * 0.5, r * 0.95).fill(shade(c, 10)).stroke(lst);
     } else {
       const r = d.r * s;
       g.circle(0, 0, r).fill(c).stroke(st);
@@ -335,33 +337,34 @@ export class Character extends Ent {
     let look: V = { x: f * 2 * s, y: 0 };
     const hp = pos(head);
     if (G.pointer.active) { const dx = G.pointer.x - hp.x, dy = G.pointer.y - hp.y, d = Math.hypot(dx, dy); if (d < 500 && d > 1) { const a = -head.rotation(); look = { x: (dx * Math.cos(a) - dy * Math.sin(a)) / d * 3 * s, y: (dx * Math.sin(a) + dy * Math.cos(a)) / d * 3 * s }; } }
-    const ex = 8.5 * s, ey = -3 * s, er = 6.5 * s, fx = f * 2 * s;
-    g.circle(-13 * s + fx, 8 * s, 4.5 * s).fill({ color: 0xff6b8a, alpha: m === 'wet' ? 0.15 : 0.4 }).circle(13 * s + fx, 8 * s, 4.5 * s).fill({ color: 0xff6b8a, alpha: m === 'wet' ? 0.15 : 0.4 });
-    const line = { width: 4.2 * s, color: ink, cap: 'round' as const };
-    const eyesClosedArc = (up: boolean) => { for (const sx of [-1, 1]) { const cx = sx * ex + fx; if (up) g.arc(cx, ey + 2 * s, er * 0.7, Math.PI + 0.3, -0.3).stroke(line); else g.arc(cx, ey - 1 * s, er * 0.7, 0.3, Math.PI - 0.3).stroke(line); } };
-    if (m === 'dizzy') {
-      for (const sx of [-1, 1]) { const cx = sx * ex + fx; g.moveTo(cx, ey); for (let a = 0; a < 12; a += 0.5) g.lineTo(cx + Math.cos(a + t * 8) * a * 0.55 * s, ey + Math.sin(a + t * 8) * a * 0.55 * s); g.stroke({ width: 3.5 * s, color: ink }); }
-    } else if (m === 'giggle' || m === 'proud' && this.blink < 0) eyesClosedArc(true);
-    else if (m === 'sleepy' || (this.blink < 0 && m === 'happy')) eyesClosedArc(false);
-    else if (m === 'wet') { for (const sx of [-1, 1]) { const cx = sx * ex + fx; g.moveTo(cx - 4 * s * sx, ey - 4 * s).lineTo(cx + 3 * s * sx, ey).lineTo(cx - 4 * s * sx, ey + 4 * s).stroke(line); } }
-    else if (m === 'squashed') { for (const sx of [-1, 1]) { const cx = sx * ex + fx; g.moveTo(cx - 5 * s, ey).lineTo(cx + 5 * s, ey).stroke(line); } }
-    else {
-      const big = m === 'whee' || m === 'held' || m === 'surprised' ? 1.25 : 1;
-      for (const sx of [-1, 1]) { const cx = sx * ex + fx; g.circle(cx, ey, er * big).fill(0xffffff).circle(cx + look.x, ey + look.y, er * 0.5).fill(ink).circle(cx + look.x + 1.5 * s, ey + look.y - 1.5 * s, 1.4 * s).fill(0xffffff); }
+    // Pixel face, built on the art-pixel grid (P screen px): 3x3 bead eyes with a sparkle,
+    // pink cheeks and a wide U smile. Nothing dark above the eyes, so nobody looks grumpy.
+    const P = G.PX, r = 31 * s, q = (v: number) => Math.round(v / P) * P;
+    const fx = q(f * 2 * s), ex = q(r * 0.36), ey = q(-r * 0.1), my = q(r * 0.38);
+    const lx = q(look.x), ly = q(look.y * 0.6);
+    const px = (x: number, y: number, w = 1, h = 1, c = ink) => g.rect(x, y, w * P, h * P).fill(c);
+    for (const sx of [-1, 1]) px(fx + sx * (ex + P) - P, ey + 2 * P, 2, 1, m === 'wet' ? 0xc9b3ff : 0xff8fb0);
+    for (const sx of [-1, 1]) {
+      const cx = fx + sx * ex - 1.5 * P, cy = ey - 1.5 * P; // top-left of a 3x3 eye
+      if (m === 'dizzy') { const k = Math.floor(t * 8) % 4; px(cx, cy, 3, 1); px(cx + 2 * P, cy, 1, 3); px(cx, cy + 2 * P, 3, 1); px(cx, cy + P, 1, 1); if (k < 2) px(cx + P, cy + P, 1, 1, 0xffffff); }
+      else if (m === 'giggle' || (m === 'proud' && this.blink < 0)) { px(cx, cy + P, 1, 1); px(cx + P, cy, 1, 1); px(cx + 2 * P, cy + P, 1, 1); }
+      else if (m === 'sleepy' || (this.blink < 0 && m === 'happy') || m === 'squashed') px(cx, cy + P, 3, 1);
+      else if (m === 'wet') { px(cx + (sx < 0 ? 0 : 2 * P), cy, 1, 1); px(cx + P, cy + P, 1, 1); px(cx + (sx < 0 ? 0 : 2 * P), cy + 2 * P, 1, 1); }
+      else { const tall = m === 'whee' || m === 'held' || m === 'surprised' ? 1 : 0; px(cx + lx, cy + ly - tall * P, 3, 3 + tall); px(cx + lx, cy + ly - tall * P, 1, 1, 0xffffff); }
     }
     // mouth
-    const my = 9 * s;
-    if (m === 'whee' || m === 'held' || m === 'surprised') g.ellipse(fx, my + 2 * s, 5.5 * s, (m === 'surprised' ? 7 : 6.5) * s).fill(0x7a2b3a).stroke({ width: 3.5 * s, color: ink });
-    else if (m === 'dizzy' || m === 'wet') { g.moveTo(fx - 7 * s, my + 2 * s); for (let i = 1; i <= 4; i++) g.lineTo(fx - 7 * s + i * 3.5 * s, my + (i % 2 ? -1 : 2) * s); g.stroke(line); }
-    else if (m === 'giggle' || m === 'proud') g.arc(fx, my - 1 * s, 8 * s, 0.05, Math.PI - 0.05).closePath().fill(0x7a2b3a).stroke({ width: 3.5 * s, color: ink });
-    else if (m === 'sleepy') g.circle(fx, my + 2 * s, 2.5 * s).fill(0x7a2b3a);
-    else if (m === 'squashed') { g.moveTo(fx - 6 * s, my + 2 * s).quadraticCurveTo(fx, my - 3 * s, fx + 6 * s, my + 2 * s).stroke(line); }
-    else g.arc(fx, my - 2 * s, 7 * s, 0.25, Math.PI - 0.25).stroke(line);
+    const mx = fx - 2.5 * P, mouth = 0x7a2b3a;
+    if (m === 'whee' || m === 'held' || m === 'surprised') { px(mx + P, my - P, 3, m === 'surprised' ? 4 : 3); px(mx + 2 * P, my + (m === 'surprised' ? P : 0), 1, 1, 0xff6b8a); }
+    else if (m === 'giggle' || m === 'proud') { px(mx, my - P, 5, 1); px(mx + P, my, 3, 1, mouth); px(mx, my, 1, 1); px(mx + 4 * P, my, 1, 1); px(mx + P, my + P, 3, 1); }
+    else if (m === 'dizzy' || m === 'wet') { for (let i = 0; i < 5; i++) px(mx + i * P, my + (i % 2 ? 0 : P), 1, 1); }
+    else if (m === 'sleepy') px(mx + 2 * P, my, 1, 1, mouth);
+    else if (m === 'squashed') { px(mx + P, my - P, 3, 1); px(mx, my, 1, 1); px(mx + 4 * P, my, 1, 1); }
+    else { px(mx, my - P, 1, 1); px(mx + P, my, 3, 1); px(mx + 4 * P, my - P, 1, 1); }
     // wet tint
-    if (this.wet > 0) g.circle(0, 0, 23 * s).fill({ color: 0x6cc8ff, alpha: 0.18 * Math.min(1, this.wet) });
+    if (this.wet > 0) g.circle(0, 0, 31 * s).fill({ color: 0x6cc8ff, alpha: 0.18 * Math.min(1, this.wet) });
     // dizzy stars orbit (drawn in head space, upright-ish)
-    if (m === 'dizzy' && !reduced) for (let i = 0; i < this.stars; i++) { const a = t * 4 + i * (Math.PI * 2 / this.stars); star(g, Math.cos(a) * 26 * s, -30 * s + Math.sin(a) * 6 * s, 5.5 * s, 0xffc21a, a); }
-    if (m === 'sleepy') { const z = (t * 0.8) % 1; g.alpha = 1; g.moveTo(16 * s, -28 * s - z * 14 * s).lineTo(24 * s, -28 * s - z * 14 * s).lineTo(16 * s, -20 * s - z * 14 * s).lineTo(24 * s, -20 * s - z * 14 * s).stroke({ width: 3.5 * s, color: 0xffffff }); }
+    if (m === 'dizzy' && !reduced) for (let i = 0; i < this.stars; i++) { const a = t * 4 + i * (Math.PI * 2 / this.stars); star(g, Math.cos(a) * 32 * s, -40 * s + Math.sin(a) * 6 * s, 5.5 * s, 0xffc21a, a); }
+    if (m === 'sleepy') { const z = (t * 0.8) % 1; g.alpha = 1; g.moveTo(22 * s, -36 * s - z * 14 * s).lineTo(30 * s, -36 * s - z * 14 * s).lineTo(22 * s, -28 * s - z * 14 * s).lineTo(30 * s, -28 * s - z * 14 * s).stroke({ width: 3.5 * s, color: 0xffffff }); }
   }
 }
 
