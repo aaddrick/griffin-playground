@@ -144,7 +144,7 @@ export class Balloon extends Ent {
   drawRope(g: Graphics) {
     if (!this.tied || !this.rope?.isValid()) return;
     const s = G.S, a = toWorld(this.main.body, { x: 0, y: 25 * s }), b = toWorld(this.tied.body, this.tiedAt);
-    g.moveTo(a.x, a.y).quadraticCurveTo((a.x + b.x) / 2 + 8, (a.y + b.y) / 2, b.x, b.y).stroke({ width: 4.5, color: 0x5a5466 });
+    g.moveTo(a.x, a.y).quadraticCurveTo((a.x + b.x) / 2 + 8, (a.y + b.y) / 2, b.x, b.y).stroke({ width: 6, color: 0x5a5466 });
   }
 }
 makers.balloon = (x, y, s) => register(new Balloon(x, y, s));
@@ -208,7 +208,8 @@ interface ToyDef { shape: (s: number) => import('./physics').Shape; grip: (s: nu
 
 const TOYS: Record<string, ToyDef> = {
   squirter: { shape: (s) => ({ t: 'box', w: 46 * s, h: 18 * s, r: 7 * s }), grip: (s) => ({ x: -12 * s, y: 8 * s }), density: 0.6,
-    draw: (g, s) => { g.roundRect(-23 * s, -9 * s, 46 * s, 18 * s, 7 * s).fill(0x3fa9ff).stroke({ width: 4 * s, color: 0x1f6fb8 }); g.roundRect(-17 * s, 4 * s, 11 * s, 16 * s, 4 * s).fill(0xffc21a).stroke({ width: 3.5 * s, color: 0xc78f00 }); g.roundRect(20 * s, -4 * s, 10 * s, 8 * s, 3 * s).fill(0xff8a3d); g.circle(-4 * s, -9 * s, 7 * s).fill({ color: 0x9ee3ff, alpha: 0.9 }).stroke({ width: 3.5 * s, color: 0x1f6fb8 }); },
+    // toy water blaster: round tank on top, chunky body, fat nozzle (not a pistol shape)
+    draw: (g, s) => { g.roundRect(-16 * s, 3 * s, 11 * s, 14 * s, 5 * s).fill(0xffc21a).stroke({ width: 4 * s, color: 0xc78f00 }); g.roundRect(-24 * s, -8 * s, 44 * s, 16 * s, 8 * s).fill(0x3fa9ff).stroke({ width: 4.5 * s, color: 0x1f6fb8 }); g.roundRect(18 * s, -5 * s, 12 * s, 10 * s, 4 * s).fill(0xff8a3d).stroke({ width: 4 * s, color: 0xb35412 }); g.circle(-3 * s, -15 * s, 11 * s).fill(0xbff0ff).stroke({ width: 4.5 * s, color: 0x1f6fb8 }); g.rect(-11 * s, -14 * s, 16 * s, 7 * s).fill(0x3fa9ff); g.rect(-8 * s, -21 * s, 4 * s, 4 * s).fill(0xffffff); },
     use: (t) => { t.sprayT = 1.1; } },
   sword: { shape: (s) => ({ t: 'box', w: 96 * s, h: 13 * s, r: 6 * s }), grip: (s) => ({ x: -38 * s, y: 0 }), density: 0.25,
     draw: (g, s) => { g.roundRect(-28 * s, -6.5 * s, 76 * s, 13 * s, 6.5 * s).fill(0x2fd6b8).stroke({ width: 4 * s, color: 0x16907a }); g.roundRect(-48 * s, -5 * s, 22 * s, 10 * s, 4 * s).fill(0xff8a3d).stroke({ width: 3.5 * s, color: 0xb35412 }); g.roundRect(-30 * s, -11 * s, 6 * s, 22 * s, 3 * s).fill(0xffc21a); g.roundRect(-20 * s, -3 * s, 60 * s, 3 * s, 1.5 * s).fill({ color: 0xffffff, alpha: 0.5 }); },

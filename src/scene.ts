@@ -106,10 +106,11 @@ export function starter() {
   const b2 = makers.buddy(W * 0.4, gy) as Character;
   const sq = makers.squirter(W * 0.4, gy - 200 * S) as Toy;
   b2.grab(sq, b2.hands[1]);
-  makers.pad(Math.max(70 * S, W * 0.07), gy - 11 * S);
+  // narrow screens: no starter pad, it sits under the first buddy and keeps bouncing it
+  if (W >= 640) makers.pad(Math.max(70 * S, W * 0.07), gy - 11 * S);
   makers.ball(W * 0.9, gy - 120 * S);
   const hp = b1.handPos(b1.hands[0]);
-  const bl = makers.balloon(hp.x - 50 * S * b1.facing, hp.y - 140 * S) as Balloon;
+  const bl = makers.balloon(hp.x - 50 * S * b1.facing, Math.max(70, hp.y - 140 * S)) as Balloon;
   bl.tie(b1.hands[0].part, hp);
   makers.sword(hx, gy - 40 * S);
   void RAPIER; void world;
