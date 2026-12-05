@@ -15,24 +15,24 @@ interface PropDef { shape: (s: number) => import('./physics').Shape; density: nu
 const wood = 0xc99a5f, woodDk = 0x8a5d2c;
 const PROPS: Record<string, PropDef> = {
   block: { shape: (s) => ({ t: 'box', w: 44 * s, h: 44 * s, r: 5 * s }), density: 1.3, layer: 1, sound: 'clack', cols: [0xe8674a, 0xd9583c, 0xf07a55],
-    draw: (g, s, c) => { const w = 44 * s; g.roundRect(-w / 2, -w / 2, w, w, 5 * s).fill(c).stroke({ width: 2.5 * s, color: shade(c, -70) });
-      g.moveTo(-w / 2 + 3, -w / 6).lineTo(w / 2 - 3, -w / 6).moveTo(-w / 2 + 3, w / 6).lineTo(w / 2 - 3, w / 6).moveTo(0, -w / 2 + 3).lineTo(0, -w / 6).moveTo(-w / 4, -w / 6).lineTo(-w / 4, w / 6).moveTo(w / 4, -w / 6).lineTo(w / 4, w / 6).moveTo(0, w / 6).lineTo(0, w / 2 - 3).stroke({ width: 1.6 * s, color: shade(c, -50), alpha: 0.7 }); } },
+    draw: (g, s, c) => { const w = 44 * s; g.roundRect(-w / 2, -w / 2, w, w, 5 * s).fill(c).stroke({ width: 4 * s, color: shade(c, -70) });
+      g.moveTo(-w / 2 + 3, -w / 6).lineTo(w / 2 - 3, -w / 6).moveTo(-w / 2 + 3, w / 6).lineTo(w / 2 - 3, w / 6).moveTo(0, -w / 2 + 3).lineTo(0, -w / 6).moveTo(-w / 4, -w / 6).lineTo(-w / 4, w / 6).moveTo(w / 4, -w / 6).lineTo(w / 4, w / 6).moveTo(0, w / 6).lineTo(0, w / 2 - 3).stroke({ width: 3.5 * s, color: shade(c, -50), alpha: 0.7 }); } },
   plank: { shape: (s) => ({ t: 'box', w: 170 * s, h: 16 * s, r: 5 * s }), density: 1, layer: 1, sound: 'clack',
-    draw: (g, s) => { const w = 170 * s, h = 16 * s; g.roundRect(-w / 2, -h / 2, w, h, 5 * s).fill(wood).stroke({ width: 2.5 * s, color: woodDk }); g.moveTo(-w / 2 + 14 * s, -1).lineTo(-12 * s, -1).moveTo(16 * s, 2 * s).lineTo(w / 2 - 18 * s, 2 * s).stroke({ width: 1.5 * s, color: woodDk, alpha: 0.6 }); } },
+    draw: (g, s) => { const w = 170 * s, h = 16 * s; g.roundRect(-w / 2, -h / 2, w, h, 5 * s).fill(wood).stroke({ width: 4 * s, color: woodDk }); g.moveTo(-w / 2 + 14 * s, -1).lineTo(-12 * s, -1).moveTo(16 * s, 2 * s).lineTo(w / 2 - 18 * s, 2 * s).stroke({ width: 3.5 * s, color: woodDk, alpha: 0.6 }); } },
   wall: { shape: (s) => ({ t: 'box', w: 18 * s, h: 120 * s, r: 4 * s }), density: 1, layer: 1, sound: 'clack', cols: [0xfff1d6, 0xd8f0ff, 0xffe0ec],
-    draw: (g, s, c) => { const w = 18 * s, h = 120 * s; g.roundRect(-w / 2, -h / 2, w, h, 4 * s).fill(c).stroke({ width: 2.5 * s, color: shade(c, -90) }); for (let y = -h / 2 + 20 * s; y < h / 2; y += 20 * s) g.moveTo(-w / 2 + 3, y).lineTo(w / 2 - 3, y).stroke({ width: 1.2, color: shade(c, -60), alpha: 0.5 }); } },
+    draw: (g, s, c) => { const w = 18 * s, h = 120 * s; g.roundRect(-w / 2, -h / 2, w, h, 4 * s).fill(c).stroke({ width: 4 * s, color: shade(c, -90) }); for (let y = -h / 2 + 20 * s; y < h / 2; y += 20 * s) g.moveTo(-w / 2 + 3, y).lineTo(w / 2 - 3, y).stroke({ width: 3, color: shade(c, -60), alpha: 0.5 }); } },
   floor: { shape: (s) => ({ t: 'box', w: 130 * s, h: 18 * s, r: 4 * s }), density: 1, layer: 1, sound: 'clack',
-    draw: (g, s) => { const w = 130 * s, h = 18 * s; g.roundRect(-w / 2, -h / 2, w, h, 4 * s).fill(0xb07a48).stroke({ width: 2.5 * s, color: 0x7a4f26 }); for (let x = -w / 2 + 26 * s; x < w / 2; x += 26 * s) g.moveTo(x, -h / 2 + 2).lineTo(x, h / 2 - 2).stroke({ width: 1.4, color: 0x7a4f26, alpha: 0.6 }); } },
+    draw: (g, s) => { const w = 130 * s, h = 18 * s; g.roundRect(-w / 2, -h / 2, w, h, 4 * s).fill(0xb07a48).stroke({ width: 4 * s, color: 0x7a4f26 }); for (let x = -w / 2 + 26 * s; x < w / 2; x += 26 * s) g.moveTo(x, -h / 2 + 2).lineTo(x, h / 2 - 2).stroke({ width: 3, color: 0x7a4f26, alpha: 0.6 }); } },
   roof: { shape: (s) => ({ t: 'poly', pts: [-80 * s, 22 * s, 80 * s, 22 * s, 0, -44 * s] }), density: 0.9, layer: 1, sound: 'clack', cols: [0xe8504a, 0x3f7fd9, 0x2fa86b],
-    draw: (g, s, c) => { g.poly([-80 * s, 22 * s, 80 * s, 22 * s, 0, -44 * s]).fill(c).stroke({ width: 3 * s, color: shade(c, -70), join: 'round' }); for (let i = 1; i < 4; i++) { const y = 22 * s - i * 16 * s, hw = 80 * s * (1 - i * 16 / 66); g.moveTo(-hw + 4, y).lineTo(hw - 4, y).stroke({ width: 1.5, color: shade(c, -50), alpha: 0.6 }); } } },
+    draw: (g, s, c) => { g.poly([-80 * s, 22 * s, 80 * s, 22 * s, 0, -44 * s]).fill(c).stroke({ width: 4.8 * s, color: shade(c, -70), join: 'round' }); for (let i = 1; i < 4; i++) { const y = 22 * s - i * 16 * s, hw = 80 * s * (1 - i * 16 / 66); g.moveTo(-hw + 4, y).lineTo(hw - 4, y).stroke({ width: 3, color: shade(c, -50), alpha: 0.6 }); } } },
   window: { shape: (s) => ({ t: 'box', w: 56 * s, h: 56 * s, r: 5 * s }), density: 0.7, layer: 1, sound: 'clack',
-    draw: (g, s) => { const w = 56 * s; g.roundRect(-w / 2, -w / 2, w, w, 5 * s).fill({ color: 0xbfe8ff, alpha: 0.75 }).stroke({ width: 4 * s, color: 0xffffff }); g.moveTo(0, -w / 2).lineTo(0, w / 2).moveTo(-w / 2, 0).lineTo(w / 2, 0).stroke({ width: 3 * s, color: 0xffffff }); g.moveTo(-w / 2 + 8 * s, -6 * s).lineTo(-6 * s, -w / 2 + 8 * s).stroke({ width: 3 * s, color: 0xffffff, alpha: 0.7 }); } },
+    draw: (g, s) => { const w = 56 * s; g.roundRect(-w / 2, -w / 2, w, w, 5 * s).fill({ color: 0xbfe8ff, alpha: 0.75 }).stroke({ width: 6.4 * s, color: 0xffffff }); g.moveTo(0, -w / 2).lineTo(0, w / 2).moveTo(-w / 2, 0).lineTo(w / 2, 0).stroke({ width: 4.8 * s, color: 0xffffff }); g.moveTo(-w / 2 + 8 * s, -6 * s).lineTo(-6 * s, -w / 2 + 8 * s).stroke({ width: 4.8 * s, color: 0xffffff, alpha: 0.7 }); } },
   door: { shape: (s) => ({ t: 'box', w: 14 * s, h: 100 * s, r: 4 * s }), density: 0.8, layer: 1, sound: 'clack',
-    draw: (g, s) => { const w = 14 * s, h = 100 * s; g.roundRect(-w / 2, -h / 2, w, h, 4 * s).fill(0x9b5de5).stroke({ width: 2.5 * s, color: 0x5f2fa3 }); g.circle(0, 4 * s, 3.5 * s).fill(0xffc21a); } },
+    draw: (g, s) => { const w = 14 * s, h = 100 * s; g.roundRect(-w / 2, -h / 2, w, h, 4 * s).fill(0x9b5de5).stroke({ width: 4 * s, color: 0x5f2fa3 }); g.circle(0, 4 * s, 3.5 * s).fill(0xffc21a); } },
   ball: { shape: (s) => ({ t: 'ball', r: 24 * s }), density: 0.6, restitution: 0.75, friction: 0.5, layer: 2, sound: 'bounce', cols: TOY,
-    draw: (g, s, c) => { const r = 24 * s; g.circle(0, 0, r).fill(c).moveTo(-r, 0).lineTo(r, 0).stroke({ width: 3.5 * s, color: 0xffffff }).moveTo(0, -r).quadraticCurveTo(-r * 0.7, 0, 0, r).stroke({ width: 3.5 * s, color: 0xffffff }); g.circle(-r * 0.35, -r * 0.4, r * 0.24).fill({ color: 0xffffff, alpha: 0.45 }); } },
+    draw: (g, s, c) => { const r = 24 * s; g.circle(0, 0, r).fill(c).moveTo(-r, 0).lineTo(r, 0).stroke({ width: 5.6 * s, color: 0xffffff }).moveTo(0, -r).quadraticCurveTo(-r * 0.7, 0, 0, r).stroke({ width: 5.6 * s, color: 0xffffff }); g.circle(-r * 0.35, -r * 0.4, r * 0.24).fill({ color: 0xffffff, alpha: 0.45 }); } },
   cushion: { shape: (s) => ({ t: 'box', w: 70 * s, h: 26 * s, r: 12 * s }), density: 0.4, restitution: 0.3, friction: 1, layer: 1, sound: 'flump', cols: [0xffb3c7, 0xb8e0ff, 0xd5f5b0],
-    draw: (g, s, c) => { const w = 70 * s, h = 26 * s; g.roundRect(-w / 2, -h / 2, w, h, 12 * s).fill(c).stroke({ width: 2.5 * s, color: shade(c, -60) }); g.circle(0, 0, 2.5 * s).fill(shade(c, -60)); } },
+    draw: (g, s, c) => { const w = 70 * s, h = 26 * s; g.roundRect(-w / 2, -h / 2, w, h, 12 * s).fill(c).stroke({ width: 4 * s, color: shade(c, -60) }); g.circle(0, 0, 2.5 * s).fill(shade(c, -60)); } },
 };
 
 export class Prop extends Ent {
@@ -65,8 +65,8 @@ export class Wheel extends Ent {
     addPart(this, { x, y, shape: { t: 'ball', r }, density: 1.2, friction: 1.4, restitution: 0.1 }, (g) => {
       g.circle(0, 0, r).fill(0x3b3f4a).circle(0, 0, r * 0.62).fill(kind === 'motor' ? 0xff8a3d : 0xd8dde8);
       for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; g.moveTo(0, 0).lineTo(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55); }
-      g.stroke({ width: 2.5 * s, color: kind === 'motor' ? 0xb35412 : 0x9aa3b8 }).circle(0, 0, r * 0.18).fill(0x3b3f4a);
-      if (kind === 'motor') { g.arc(0, 0, r * 0.85, -0.6, 0.6).stroke({ width: 2.5 * s, color: 0xffc21a }); g.poly([r * 0.85 * Math.cos(0.6) - 5 * s, r * 0.85 * Math.sin(0.6), r * 0.85 * Math.cos(0.6) + 5 * s, r * 0.85 * Math.sin(0.6), r * 0.85 * Math.cos(0.75), r * 0.85 * Math.sin(0.75) + 6 * s]).fill(0xffc21a); }
+      g.stroke({ width: 4 * s, color: kind === 'motor' ? 0xb35412 : 0x9aa3b8 }).circle(0, 0, r * 0.18).fill(0x3b3f4a);
+      if (kind === 'motor') { g.arc(0, 0, r * 0.85, -0.6, 0.6).stroke({ width: 4 * s, color: 0xffc21a }); g.poly([r * 0.85 * Math.cos(0.6) - 5 * s, r * 0.85 * Math.sin(0.6), r * 0.85 * Math.cos(0.6) + 5 * s, r * 0.85 * Math.sin(0.6), r * 0.85 * Math.cos(0.75), r * 0.85 * Math.sin(0.75) + 6 * s]).fill(0xffc21a); }
     });
   }
   spec(): Spec { const b = super.spec(); b.extra = { dir: this.dir }; return b; }
@@ -90,8 +90,8 @@ export class Pad extends Ent {
     const s = G.S, w = 120 * s, h = 22 * s;
     y = Math.min(y, G.H - G.FLOOR - h / 2);
     addPart(this, { x, y, fixed: true, shape: { t: 'box', w, h, r: 10 * s }, restitution: 0.4, friction: 0.6 }, (g) => {
-      g.roundRect(-w / 2, -h / 2, w, h, 10 * s).fill(0x6fdc3a).stroke({ width: 3 * s, color: 0x3f8f22 }); g.roundRect(-w / 2 + 10 * s, -h / 2 + 4 * s, w - 20 * s, 4 * s, 2 * s).fill({ color: 0xffffff, alpha: 0.5 });
-      for (const sx of [-1, 1]) g.moveTo(sx * 30 * s - 6 * s, h / 2 - 3 * s).lineTo(sx * 30 * s, -h / 2 + 3 * s).lineTo(sx * 30 * s + 6 * s, h / 2 - 3 * s).stroke({ width: 2 * s, color: 0x3f8f22, alpha: 0.5 });
+      g.roundRect(-w / 2, -h / 2, w, h, 10 * s).fill(0x6fdc3a).stroke({ width: 4.8 * s, color: 0x3f8f22 }); g.roundRect(-w / 2 + 10 * s, -h / 2 + 4 * s, w - 20 * s, 4 * s, 2 * s).fill({ color: 0xffffff, alpha: 0.5 });
+      for (const sx of [-1, 1]) g.moveTo(sx * 30 * s - 6 * s, h / 2 - 3 * s).lineTo(sx * 30 * s, -h / 2 + 3 * s).lineTo(sx * 30 * s + 6 * s, h / 2 - 3 * s).stroke({ width: 3.5 * s, color: 0x3f8f22, alpha: 0.5 });
     });
   }
   tick(dt: number) {
@@ -144,7 +144,7 @@ export class Balloon extends Ent {
   drawRope(g: Graphics) {
     if (!this.tied || !this.rope?.isValid()) return;
     const s = G.S, a = toWorld(this.main.body, { x: 0, y: 25 * s }), b = toWorld(this.tied.body, this.tiedAt);
-    g.moveTo(a.x, a.y).quadraticCurveTo((a.x + b.x) / 2 + 8, (a.y + b.y) / 2, b.x, b.y).stroke({ width: 1.5, color: 0x666666 });
+    g.moveTo(a.x, a.y).quadraticCurveTo((a.x + b.x) / 2 + 8, (a.y + b.y) / 2, b.x, b.y).stroke({ width: 4.5, color: 0x5a5466 });
   }
 }
 makers.balloon = (x, y, s) => register(new Balloon(x, y, s));
@@ -174,8 +174,8 @@ export class Bubble extends Ent {
     super('bubble'); this.layer = 4;
     const s = G.S; this.r = rnd(10, 16) * s; const r = this.r;
     addPart(this, { x, y, shape: { t: 'ball', r }, density: 0.05, sensor: true, gravityScale: -0.08, linDamp: 1.2 }, (g) => {
-      g.circle(0, 0, r).fill({ color: 0xcfefff, alpha: 0.25 }).stroke({ width: 2 * s, color: 0xffffff, alpha: 0.85 });
-      g.arc(0, 0, r * 0.7, Math.PI * 1.1, Math.PI * 1.45).stroke({ width: 2.5 * s, color: 0xffffff, alpha: 0.9 });
+      g.circle(0, 0, r).fill({ color: 0xcfefff, alpha: 0.25 }).stroke({ width: 3.5 * s, color: 0xffffff, alpha: 0.85 });
+      g.arc(0, 0, r * 0.7, Math.PI * 1.1, Math.PI * 1.45).stroke({ width: 4 * s, color: 0xffffff, alpha: 0.9 });
     });
     this.main.body.setLinvel(toM(v), true);
   }
@@ -208,16 +208,16 @@ interface ToyDef { shape: (s: number) => import('./physics').Shape; grip: (s: nu
 
 const TOYS: Record<string, ToyDef> = {
   squirter: { shape: (s) => ({ t: 'box', w: 46 * s, h: 18 * s, r: 7 * s }), grip: (s) => ({ x: -12 * s, y: 8 * s }), density: 0.6,
-    draw: (g, s) => { g.roundRect(-23 * s, -9 * s, 46 * s, 18 * s, 7 * s).fill(0x3fa9ff).stroke({ width: 2.5 * s, color: 0x1f6fb8 }); g.roundRect(-17 * s, 4 * s, 11 * s, 16 * s, 4 * s).fill(0xffc21a).stroke({ width: 2 * s, color: 0xc78f00 }); g.roundRect(20 * s, -4 * s, 10 * s, 8 * s, 3 * s).fill(0xff8a3d); g.circle(-4 * s, -9 * s, 7 * s).fill({ color: 0x9ee3ff, alpha: 0.9 }).stroke({ width: 2 * s, color: 0x1f6fb8 }); },
+    draw: (g, s) => { g.roundRect(-23 * s, -9 * s, 46 * s, 18 * s, 7 * s).fill(0x3fa9ff).stroke({ width: 4 * s, color: 0x1f6fb8 }); g.roundRect(-17 * s, 4 * s, 11 * s, 16 * s, 4 * s).fill(0xffc21a).stroke({ width: 3.5 * s, color: 0xc78f00 }); g.roundRect(20 * s, -4 * s, 10 * s, 8 * s, 3 * s).fill(0xff8a3d); g.circle(-4 * s, -9 * s, 7 * s).fill({ color: 0x9ee3ff, alpha: 0.9 }).stroke({ width: 3.5 * s, color: 0x1f6fb8 }); },
     use: (t) => { t.sprayT = 1.1; } },
   sword: { shape: (s) => ({ t: 'box', w: 96 * s, h: 13 * s, r: 6 * s }), grip: (s) => ({ x: -38 * s, y: 0 }), density: 0.25,
-    draw: (g, s) => { g.roundRect(-28 * s, -6.5 * s, 76 * s, 13 * s, 6.5 * s).fill(0x2fd6b8).stroke({ width: 2.5 * s, color: 0x16907a }); g.roundRect(-48 * s, -5 * s, 22 * s, 10 * s, 4 * s).fill(0xff8a3d).stroke({ width: 2 * s, color: 0xb35412 }); g.roundRect(-30 * s, -11 * s, 6 * s, 22 * s, 3 * s).fill(0xffc21a); g.roundRect(-20 * s, -3 * s, 60 * s, 3 * s, 1.5 * s).fill({ color: 0xffffff, alpha: 0.5 }); },
+    draw: (g, s) => { g.roundRect(-28 * s, -6.5 * s, 76 * s, 13 * s, 6.5 * s).fill(0x2fd6b8).stroke({ width: 4 * s, color: 0x16907a }); g.roundRect(-48 * s, -5 * s, 22 * s, 10 * s, 4 * s).fill(0xff8a3d).stroke({ width: 3.5 * s, color: 0xb35412 }); g.roundRect(-30 * s, -11 * s, 6 * s, 22 * s, 3 * s).fill(0xffc21a); g.roundRect(-20 * s, -3 * s, 60 * s, 3 * s, 1.5 * s).fill({ color: 0xffffff, alpha: 0.5 }); },
     use: (t, by) => { if (by) by.swing(); else { t.main.body.applyTorqueImpulse(0.6, true); sfx.fwump(); } } },
   wand: { shape: (s) => ({ t: 'box', w: 62 * s, h: 8 * s, r: 4 * s }), grip: (s) => ({ x: -24 * s, y: 0 }), density: 0.4,
-    draw: (g, s) => { g.roundRect(-31 * s, -4 * s, 46 * s, 8 * s, 4 * s).fill(0xff5d8f).stroke({ width: 2 * s, color: 0xb8325f }); g.circle(23 * s, 0, 10 * s).stroke({ width: 4 * s, color: 0xa56bff }); g.circle(23 * s, 0, 7 * s).fill({ color: 0xcfefff, alpha: 0.5 }); },
+    draw: (g, s) => { g.roundRect(-31 * s, -4 * s, 46 * s, 8 * s, 4 * s).fill(0xff5d8f).stroke({ width: 3.5 * s, color: 0xb8325f }); g.circle(23 * s, 0, 10 * s).stroke({ width: 6.4 * s, color: 0xa56bff }); g.circle(23 * s, 0, 7 * s).fill({ color: 0xcfefff, alpha: 0.5 }); },
     use: (t) => { t.bubbleT = 1.2; } },
   popper: { shape: (s) => ({ t: 'poly', pts: [-18 * s, -6 * s, -18 * s, 6 * s, 18 * s, 14 * s, 18 * s, -14 * s] }), grip: (s) => ({ x: -14 * s, y: 0 }), density: 0.5,
-    draw: (g, s) => { g.poly([-18 * s, -6 * s, -18 * s, 6 * s, 18 * s, 14 * s, 18 * s, -14 * s]).fill(0xffc21a).stroke({ width: 2.5 * s, color: 0xc78f00, join: 'round' }); for (const [y, c] of [[-6, 0xff5d8f], [2, 0x3fa9ff], [9, 0x6fdc3a]] as const) g.moveTo(-10 * s, y * s * 0.4).lineTo(16 * s, y * s).stroke({ width: 3 * s, color: c }); },
+    draw: (g, s) => { g.poly([-18 * s, -6 * s, -18 * s, 6 * s, 18 * s, 14 * s, 18 * s, -14 * s]).fill(0xffc21a).stroke({ width: 4 * s, color: 0xc78f00, join: 'round' }); for (const [y, c] of [[-6, 0xff5d8f], [2, 0x3fa9ff], [9, 0x6fdc3a]] as const) g.moveTo(-10 * s, y * s * 0.4).lineTo(16 * s, y * s).stroke({ width: 4.8 * s, color: c }); },
     use: (t) => {
       const tip = toWorld(t.main.body, { x: 22 * G.S, y: 0 }); const a = t.main.body.rotation();
       burstCone(tip, a, 0.6, 40, 11);

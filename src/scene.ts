@@ -70,7 +70,7 @@ function drawSun(t: number) {
   const x = G.W - 80, y = 70; sun.clear();
   sun.circle(x, y, 36).fill(0xffe066);
   // a sleepy sun face
-  const ink = { width: 2.5, color: 0xd99a00, cap: 'round' as const };
+  const ink = { width: 4, color: 0xd99a00, cap: 'round' as const };
   for (const [cx, cy, r, a0] of [[x - 11, y - 4, 5, 0.3], [x + 11, y - 4, 5, 0.3], [x, y + 6, 8, 0.4]]) sun.moveTo(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r).arc(cx, cy, r, a0, Math.PI - a0).stroke(ink);
   sun.circle(x - 20, y + 8, 5).fill({ color: 0xff9f5b, alpha: 0.4 }).circle(x + 20, y + 8, 5).fill({ color: 0xff9f5b, alpha: 0.4 });
   void t;

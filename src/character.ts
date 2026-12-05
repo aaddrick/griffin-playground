@@ -299,7 +299,7 @@ export class Character extends Ent {
   /* ---------- drawing ---------- */
   drawPart(g: Graphics, d: PartDef) {
     const s = this.s, c = this.color, dk = shade(c, -60), lt = shade(c, 40);
-    const st = { width: 2.5 * s, color: dk };
+    const st = { width: 4.5 * s, color: shade(c, -115) };
     if (d.shape === 'box') {
       const w = d.w! * s, h = d.h! * s;
       g.roundRect(-w / 2, -h / 2, w, h, d.r * s).fill(d.role.startsWith('foot') ? shade(c, -35) : c).stroke(st);
@@ -320,11 +320,11 @@ export class Character extends Ent {
   drawAcc(g: Graphics, r: number, dk: number) {
     const s = this.s;
     switch (this.acc) {
-      case 'tuft': g.moveTo(-4 * s, -r).quadraticCurveTo(-10 * s, -r - 13 * s, 2 * s, -r - 11 * s).moveTo(3 * s, -r).quadraticCurveTo(8 * s, -r - 15 * s, 13 * s, -r - 6 * s).stroke({ width: 3 * s, color: dk, cap: 'round' }); break;
-      case 'antenna': g.moveTo(0, -r).lineTo(0, -r - 13 * s).stroke({ width: 3 * s, color: dk, cap: 'round' }).circle(0, -r - 15 * s, 5 * s).fill(0xffc21a); break;
+      case 'tuft': g.moveTo(-4 * s, -r).quadraticCurveTo(-10 * s, -r - 13 * s, 2 * s, -r - 11 * s).moveTo(3 * s, -r).quadraticCurveTo(8 * s, -r - 15 * s, 13 * s, -r - 6 * s).stroke({ width: 4.8 * s, color: dk, cap: 'round' }); break;
+      case 'antenna': g.moveTo(0, -r).lineTo(0, -r - 13 * s).stroke({ width: 4.8 * s, color: dk, cap: 'round' }).circle(0, -r - 15 * s, 5 * s).fill(0xffc21a); break;
       case 'bow': g.poly([0, -r + 2 * s, -12 * s, -r - 8 * s, -12 * s, -r + 8 * s]).fill(0xff4f6d).poly([0, -r + 2 * s, 12 * s, -r - 8 * s, 12 * s, -r + 8 * s]).fill(0xff4f6d).circle(0, -r + 2 * s, 3.5 * s).fill(0xd93a55); break;
       case 'cap': g.arc(0, -r * 0.3, r * 0.98, Math.PI * 1.08, Math.PI * 1.92).fill(0x3fa9ff).roundRect(-2 * s, -r * 0.62, r * 1.2 * this.facing, 5 * s, 2 * s).fill(0x2b86d6); break;
-      case 'leaf': g.moveTo(0, -r).lineTo(0, -r - 8 * s).stroke({ width: 2.5 * s, color: 0x3f8f22 }).ellipse(7 * s, -r - 10 * s, 8 * s, 4 * s).fill(0x6fdc3a); break;
+      case 'leaf': g.moveTo(0, -r).lineTo(0, -r - 8 * s).stroke({ width: 4 * s, color: 0x3f8f22 }).ellipse(7 * s, -r - 10 * s, 8 * s, 4 * s).fill(0x6fdc3a); break;
     }
   }
   draw(t: number) {
@@ -337,10 +337,10 @@ export class Character extends Ent {
     if (G.pointer.active) { const dx = G.pointer.x - hp.x, dy = G.pointer.y - hp.y, d = Math.hypot(dx, dy); if (d < 500 && d > 1) { const a = -head.rotation(); look = { x: (dx * Math.cos(a) - dy * Math.sin(a)) / d * 3 * s, y: (dx * Math.sin(a) + dy * Math.cos(a)) / d * 3 * s }; } }
     const ex = 8.5 * s, ey = -3 * s, er = 6.5 * s, fx = f * 2 * s;
     g.circle(-13 * s + fx, 8 * s, 4.5 * s).fill({ color: 0xff6b8a, alpha: m === 'wet' ? 0.15 : 0.4 }).circle(13 * s + fx, 8 * s, 4.5 * s).fill({ color: 0xff6b8a, alpha: m === 'wet' ? 0.15 : 0.4 });
-    const line = { width: 2.6 * s, color: ink, cap: 'round' as const };
+    const line = { width: 4.2 * s, color: ink, cap: 'round' as const };
     const eyesClosedArc = (up: boolean) => { for (const sx of [-1, 1]) { const cx = sx * ex + fx; if (up) g.arc(cx, ey + 2 * s, er * 0.7, Math.PI + 0.3, -0.3).stroke(line); else g.arc(cx, ey - 1 * s, er * 0.7, 0.3, Math.PI - 0.3).stroke(line); } };
     if (m === 'dizzy') {
-      for (const sx of [-1, 1]) { const cx = sx * ex + fx; g.moveTo(cx, ey); for (let a = 0; a < 12; a += 0.5) g.lineTo(cx + Math.cos(a + t * 8) * a * 0.55 * s, ey + Math.sin(a + t * 8) * a * 0.55 * s); g.stroke({ width: 2 * s, color: ink }); }
+      for (const sx of [-1, 1]) { const cx = sx * ex + fx; g.moveTo(cx, ey); for (let a = 0; a < 12; a += 0.5) g.lineTo(cx + Math.cos(a + t * 8) * a * 0.55 * s, ey + Math.sin(a + t * 8) * a * 0.55 * s); g.stroke({ width: 3.5 * s, color: ink }); }
     } else if (m === 'giggle' || m === 'proud' && this.blink < 0) eyesClosedArc(true);
     else if (m === 'sleepy' || (this.blink < 0 && m === 'happy')) eyesClosedArc(false);
     else if (m === 'wet') { for (const sx of [-1, 1]) { const cx = sx * ex + fx; g.moveTo(cx - 4 * s * sx, ey - 4 * s).lineTo(cx + 3 * s * sx, ey).lineTo(cx - 4 * s * sx, ey + 4 * s).stroke(line); } }
@@ -351,9 +351,9 @@ export class Character extends Ent {
     }
     // mouth
     const my = 9 * s;
-    if (m === 'whee' || m === 'held' || m === 'surprised') g.ellipse(fx, my + 2 * s, 5.5 * s, (m === 'surprised' ? 7 : 6.5) * s).fill(0x7a2b3a).stroke({ width: 2.2 * s, color: ink });
+    if (m === 'whee' || m === 'held' || m === 'surprised') g.ellipse(fx, my + 2 * s, 5.5 * s, (m === 'surprised' ? 7 : 6.5) * s).fill(0x7a2b3a).stroke({ width: 3.5 * s, color: ink });
     else if (m === 'dizzy' || m === 'wet') { g.moveTo(fx - 7 * s, my + 2 * s); for (let i = 1; i <= 4; i++) g.lineTo(fx - 7 * s + i * 3.5 * s, my + (i % 2 ? -1 : 2) * s); g.stroke(line); }
-    else if (m === 'giggle' || m === 'proud') g.arc(fx, my - 1 * s, 8 * s, 0.05, Math.PI - 0.05).closePath().fill(0x7a2b3a).stroke({ width: 2.2 * s, color: ink });
+    else if (m === 'giggle' || m === 'proud') g.arc(fx, my - 1 * s, 8 * s, 0.05, Math.PI - 0.05).closePath().fill(0x7a2b3a).stroke({ width: 3.5 * s, color: ink });
     else if (m === 'sleepy') g.circle(fx, my + 2 * s, 2.5 * s).fill(0x7a2b3a);
     else if (m === 'squashed') { g.moveTo(fx - 6 * s, my + 2 * s).quadraticCurveTo(fx, my - 3 * s, fx + 6 * s, my + 2 * s).stroke(line); }
     else g.arc(fx, my - 2 * s, 7 * s, 0.25, Math.PI - 0.25).stroke(line);
@@ -361,7 +361,7 @@ export class Character extends Ent {
     if (this.wet > 0) g.circle(0, 0, 23 * s).fill({ color: 0x6cc8ff, alpha: 0.18 * Math.min(1, this.wet) });
     // dizzy stars orbit (drawn in head space, upright-ish)
     if (m === 'dizzy' && !reduced) for (let i = 0; i < this.stars; i++) { const a = t * 4 + i * (Math.PI * 2 / this.stars); star(g, Math.cos(a) * 26 * s, -30 * s + Math.sin(a) * 6 * s, 5.5 * s, 0xffc21a, a); }
-    if (m === 'sleepy') { const z = (t * 0.8) % 1; g.alpha = 1; g.moveTo(16 * s, -28 * s - z * 14 * s).lineTo(24 * s, -28 * s - z * 14 * s).lineTo(16 * s, -20 * s - z * 14 * s).lineTo(24 * s, -20 * s - z * 14 * s).stroke({ width: 2 * s, color: 0xffffff }); }
+    if (m === 'sleepy') { const z = (t * 0.8) % 1; g.alpha = 1; g.moveTo(16 * s, -28 * s - z * 14 * s).lineTo(24 * s, -28 * s - z * 14 * s).lineTo(16 * s, -20 * s - z * 14 * s).lineTo(24 * s, -20 * s - z * 14 * s).stroke({ width: 3.5 * s, color: 0xffffff }); }
   }
 }
 

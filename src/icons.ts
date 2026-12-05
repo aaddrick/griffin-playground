@@ -39,3 +39,27 @@ export const ICONS: Record<string, string> = {
   tabHands: sv('<path d="M15 27V13a3 3 0 016 0v9-13a3 3 0 016 0v13-11a3 3 0 016 0v12-7a3 3 0 016 0v13c0 8-6 13-13 13-6 0-10-3-13-9l-5-8a3 3 0 015-4z" fill="#ffd9b3" stroke="#c47a45" stroke-width="2.2" stroke-linejoin="round"/>'),
   tabWorld: sv('<circle cx="24" cy="24" r="12" fill="#ffe066" stroke="#d99a00" stroke-width="2"/><g stroke="#ffc21a" stroke-width="3" stroke-linecap="round"><path d="M24 4v5M24 39v5M4 24h5M39 24h5M10 10l3.5 3.5M34.5 34.5L38 38M38 10l-3.5 3.5M13.5 34.5L10 38"/></g>'),
 };
+
+/** Turn every shelf icon into chunky pixel art at boot: rasterise the SVG onto a small grid,
+ *  snap edges to solid pixels and add a one-pixel dark outline, so the buttons match the park. */
+export async function pixelateIcons(N = 24) {
+  const c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d', { willReadFrequently: true }); if (!x) return;
+  for (const k of Object.keys(ICONS)) {
+    try {
+      const svg = ICONS[k].replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+      const img = new Image(); img.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
+      await img.decode();
+      x.clearRect(0, 0, N, N); x.imageSmoothingEnabled = true; x.drawImage(img, 1, 1, N - 2, N - 2);
+      const d = x.getImageData(0, 0, N, N), a = d.data, solid = new Uint8Array(N * N);
+      for (let i = 0; i < N * N; i++) { solid[i] = a[i * 4 + 3] >= 110 ? 1 : 0; a[i * 4 + 3] = solid[i] ? 255 : 0; }
+      for (let y = 0; y < N; y++) for (let xx = 0; xx < N; xx++) {
+        const i = y * N + xx; if (solid[i]) continue;
+        const near = (xx > 0 && solid[i - 1]) || (xx < N - 1 && solid[i + 1]) || (y > 0 && solid[i - N]) || (y < N - 1 && solid[i + N]);
+        if (near) { a[i * 4] = 0x3a; a[i * 4 + 1] = 0x2e; a[i * 4 + 2] = 0x4a; a[i * 4 + 3] = 255; }
+      }
+      x.putImageData(d, 0, 0);
+      ICONS[k] = `<img class="px" src="${c.toDataURL()}" alt="" aria-hidden="true" draggable="false">`;
+    } catch { /* keep the smooth icon if this browser cannot rasterise it */ }
+  }
+}

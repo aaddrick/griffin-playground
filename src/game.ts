@@ -40,6 +40,8 @@ export const makers: Record<string, (x: number, y: number, s?: Spec) => Ent> = {
 export const G = {
   app: null as unknown as Application,
   layers: [] as Container[],
+  ui: null as unknown as Container,
+  PX: 3,
   fxG: null as unknown as Graphics,
   overlay: null as unknown as Graphics,
   ents: [] as Ent[],
@@ -250,8 +252,8 @@ export function say(ent: Ent, part: Part, text: string) {
   const t = new Text({ text, style: { fontFamily: 'ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif', fontWeight: '800', fontSize: 18, fill: 0x1f2a44 } });
   t.anchor.set(0.5);
   const w = t.width + 22;
-  bg.roundRect(-w / 2, -16, w, 32, 15).fill(0xffffff).poly([-7, 14, 7, 14, 0, 24]).fill(0xffffff);
-  c.addChild(bg, t); G.layers[5].addChild(c);
+  bg.rect(-w / 2 - 3, -19, w + 6, 38).fill(0x1f2a44).rect(-w / 2, -16, w, 32).fill(0xffffff).rect(-6, 16, 12, 6).fill(0x1f2a44).rect(-3, 16, 6, 3).fill(0xffffff).rect(-3, 22, 6, 4).fill(0x1f2a44);
+  c.addChild(bg, t); G.ui.addChild(c);
   bubbles.push({ t, bg, c, ent, part, life: 100 });
 }
 export function drawBubbles() {
