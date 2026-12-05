@@ -169,7 +169,7 @@ export class Character extends Ent {
       if (want === null || this.popT > 0 || this.dizzy > 0) continue;
       for (const r of ['uArm' + sd, 'lArm' + sd]) {
         const b = this.p[r].body, err = wrapAngle(cr + want - b.rotation());
-        b.setAngvel(b.angvel() * 0.7 + err * (this.swingT > 0 ? 18 : 9) * 0.3 + this.p.chest.body.angvel() * 0.3, true);
+        b.setAngvel(b.angvel() * 0.6 + Math.max(-14, Math.min(14, err * 7)) * 0.4 + this.p.chest.body.angvel() * 0.3, true);
       }
     }
     const g = world.gravity.y;
@@ -270,7 +270,7 @@ export class Character extends Ent {
     if (!hand || item.holder) return false;
     const hp = { x: 0, y: 13 * this.s };
     // snap the toy into the hand first so the joint starts relaxed
-    const rel = this.facing > 0 ? 0 : Math.PI, ir = hand.part.body.rotation() + rel, hw = toWorld(hand.part.body, hp), g = item.grip;
+    const rel = this.facing > 0 ? -0.45 : Math.PI + 0.45, ir = hand.part.body.rotation() + rel, hw = toWorld(hand.part.body, hp), g = item.grip;
     const off = { x: g.x * Math.cos(ir) - g.y * Math.sin(ir), y: g.x * Math.sin(ir) + g.y * Math.cos(ir) };
     item.main.body.setTranslation(toM({ x: hw.x - off.x, y: hw.y - off.y }), true);
     item.main.body.setRotation(ir, true);

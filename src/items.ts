@@ -1,7 +1,7 @@
 // Toys, building pieces and little effects that are real physics bodies.
 import { Graphics } from 'pixi.js';
 import { RAPIER, world, pos, vel, toM, toWorld, rot, V } from './physics';
-import { G, Ent, Part, Spec, addPart, register, makers, removeEnt, confetti, burst, burstCone, star, shade, bodyCount, MAX_BODIES } from './game';
+import { G, Ent, Part, Spec, addPart, register, makers, removeEnt, confetti, burst, burstCone, star, shade, roomFor } from './game';
 import { Character, Holdable } from './character';
 import { sfx } from './sfx';
 
@@ -137,7 +137,7 @@ export class Balloon extends Ent {
     const lift = this.tied ? (g > 0 ? 9 + g * 0.15 : 1.5) * G.S * G.S : b.mass() * 5;
     b.applyImpulse({ x: Math.sin(G.time * 1.3 + this.id) * 0.25 * dt, y: -lift * dt }, true);
     // loose balloons drift off the top and pop into confetti
-    if (pos(b).y < 26 * G.S) { const p = pos(b); confetti({ x: p.x, y: 20 }, 16); sfx.pop(); removeEnt(this, { quiet: true }); }
+    if (!b.isFixed() && pos(b).y < 26 * G.S) { const p = pos(b); confetti({ x: p.x, y: 20 }, 16); sfx.pop(); removeEnt(this, { quiet: true }); }
   }
   use() { const p = pos(this.main.body); confetti(p, 20); sfx.pop(); removeEnt(this, { quiet: true }); }
   hit() { sfx.squeak(); }
@@ -151,7 +151,7 @@ makers.balloon = (x, y, s) => register(new Balloon(x, y, s));
 
 /* ---------------- water drops and bubbles ---------------- */
 export class Drop extends Ent {
-  life = 1.4;
+  life = 2;
   constructor(x: number, y: number, v: V) {
     super('drop'); this.layer = 4; this.group = -1;
     const s = G.S;
@@ -201,7 +201,7 @@ export class Bubble extends Ent {
   spec(): Spec { return { kind: 'none', x: 0, y: 0, angle: 0 }; }
 }
 
-function room(n = 1) { return bodyCount() + n <= MAX_BODIES; }
+function room(n = 1) { return roomFor(n); }
 
 /* ---------------- hold-and-use toys ---------------- */
 interface ToyDef { shape: (s: number) => import('./physics').Shape; grip: (s: number) => V; density: number; draw: (g: Graphics, s: number) => void; use: (t: Toy, by?: Character) => void }
@@ -245,7 +245,7 @@ export class Toy extends Ent implements Holdable {
       this.sprayT -= dt; this.acc += dt;
       while (this.acc > 0.035) {
         this.acc -= 0.035; if (!room()) break;
-        const a = b.rotation(), tip = toWorld(b, { x: 30 * G.S, y: 0 }), v = vel(b), sp = 620 + rnd(-60, 60);
+        const a = b.rotation(), tip = toWorld(b, { x: 30 * G.S, y: 0 }), v = vel(b), sp = 820 + rnd(-60, 60);
         const ang = a + rnd(-0.07, 0.07);
         const d = register(new Drop(tip.x, tip.y, { x: v.x + Math.cos(ang) * sp, y: v.y + Math.sin(ang) * sp - 40 })); d.group = this.group || -1;
         if (!this.holder) b.applyImpulse({ x: -Math.cos(a) * 0.02, y: -Math.sin(a) * 0.02 }, true);
