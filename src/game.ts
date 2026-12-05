@@ -111,9 +111,9 @@ export function snapshot(ents: Ent[]): Batch {
   const specs = ents.map((e) => ({ ...e.spec(), oid: e.id }));
   const links: Link[] = [];
   for (const gl of glues) {
-    const aIn = inSet(gl.a), bIn = inSet(gl.b), aG = gl.a.ent.kind === 'ground', bG = gl.b.ent.kind === 'ground';
-    if ((aIn && (bIn || bG)) || (bIn && aG)) {
-      const [x, y] = aG ? [gl.b, gl.a] : [gl.a, gl.b];
+    // keep glue to anything: inside the batch, the ground, or things that stay in the park
+    if (inSet(gl.a) || inSet(gl.b)) {
+      const [x, y] = inSet(gl.a) ? [gl.a, gl.b] : [gl.b, gl.a];
       links.push({ t: 'glue', a: ref(x), b: y.ent.kind === 'ground' ? null : ref(y), at: toWorld(gl.a.body, gl.la) });
     }
   }
@@ -129,7 +129,7 @@ export function snapshot(ents: Ent[]): Batch {
 export function restore(batch: Batch) {
   const made = new Map<number, Ent>();
   for (const s of batch.specs) { const m = makers[s.kind]; if (m) { made.set(s.oid, m(s.x, s.y, s)); confetti({ x: s.x, y: s.y }, 6); } }
-  const part = (r: Ref) => made.get(r[0])?.parts.find((p) => p.role === r[1]);
+  const part = (r: Ref) => (made.get(r[0]) ?? G.ents.find((e) => e.id === r[0] && e.alive))?.parts.find((p) => p.role === r[1]);
   for (const l of batch.links) {
     if (l.t === 'pin') { const p = part(l.p); if (p) { p.body.setBodyType(RAPIER.RigidBodyType.Fixed, true); if (l.frozen) p.frozen = true; else p.pinned = true; } }
   }
