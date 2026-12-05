@@ -236,6 +236,8 @@ export class Character extends Ent {
   /** Poof on a buddy (or a huge hit): burst into confetti and pop back whole. */
   popAndReform() {
     if (this.popT > 0) return;
+    // toys only leave a hand when a finger pulls them away: remember them and take them back after the pop
+    this.keep = this.hands.map((h) => h.item);
     this.dropAll();
     const c = this.hipsPos;
     confetti(c, 40); sfx.confetti();
@@ -245,6 +247,7 @@ export class Character extends Ent {
     this.reformAt = { x: Math.max(60, Math.min(G.W - 60, c.x)), y: Math.min(G.H - G.FLOOR, c.y + 65 * this.s) };
   }
   reformAt: V = { x: 0, y: 0 };
+  keep: (Holdable | null)[] = [];
   reform() {
     const s = this.s, ox = this.reformAt.x, oy = Math.max(160, this.reformAt.y) - 65 * s;
     for (const d of this.defs.parts) {
@@ -254,6 +257,8 @@ export class Character extends Ent {
       p.body.setEnabled(true); p.gfx.visible = true; p.squash = 1;
     }
     this.dizzy = 0; this.wet = 0; this.floatT = 0;
+    this.keep.forEach((it, i) => { if (it && it.alive && !it.holder) this.grab(it, this.hands[i]); });
+    this.keep = [];
     this.giggleT = 1.2; say(this, this.p.head, pick(SAY_POP)); sfx.sparkle(); sfx.giggle(this.pitch);
     burst({ x: ox, y: oy - 40 * s }, 10, 'star', 0xffc21a, 4);
   }
