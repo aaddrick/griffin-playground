@@ -1,0 +1,105 @@
+// The toy shelf: picture-only buttons in five tabs, plus undo, pause and sound.
+import { ICONS } from './icons';
+import { input } from './input';
+import { G, doUndo, removeEnt, pushUndo, Spec } from './game';
+import { world, G_BASE } from './physics';
+import { sfx, setSound, soundOn, unlockAudio } from './sfx';
+
+const TABS: { id: string; icon: string; label: string; items: [string, string][] }[] = [
+  { id: 'hands', icon: 'tabHands', label: 'Hands', items: [['grab', 'Grab and throw'], ['pin', 'Stick in place'], ['glue', 'Glue together'], ['poof', 'Poof']] },
+  { id: 'friends', icon: 'tabFriends', label: 'Friends', items: [['buddy', 'Buddy'], ['ball', 'Ball'], ['balloon', 'Balloon'], ['cushion', 'Cushion'], ['pad', 'Bouncy pad']] },
+  { id: 'toys', icon: 'tabToys', label: 'Toys', items: [['squirter', 'Water squirter'], ['sword', 'Foam sword'], ['wand', 'Bubble wand'], ['popper', 'Confetti popper']] },
+  { id: 'build', icon: 'tabBuild', label: 'Build', items: [['block', 'Block'], ['plank', 'Plank'], ['wall', 'Wall'], ['floor', 'Floor'], ['roof', 'Roof'], ['window', 'Window'], ['door', 'Door'], ['wheel', 'Wheel'], ['motor', 'Motor wheel']] },
+  { id: 'world', icon: 'tabWorld', label: 'World', items: [['earth', 'Earth gravity'], ['moon', 'Moon gravity'], ['float', 'Floaty'], ['slow', 'Slow motion'], ['tidy', 'Hold to tidy up']] },
+];
+const GRAV: Record<string, number> = { earth: 1, moon: 0.3, float: 0 };
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+export function buildUI(onTidy: () => void) {
+  const tabsEl = $('tabs'), tray = $('tray');
+  let tab = 'friends';
+  const btn = (id: string, label: string, cls = '') => `<button class="${cls}" data-id="${id}" aria-label="${label}" title="${label}">${ICONS[id] ?? ''}${id === 'tidy' ? '<svg class="ring" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/></svg>' : ''}</button>`;
+  tabsEl.innerHTML = TABS.map((t) => `<button role="tab" data-tab="${t.id}" aria-label="${t.label}" title="${t.label}">${ICONS[t.icon]}</button>`).join('');
+
+  const renderTray = () => {
+    const t = TABS.find((x) => x.id === tab)!;
+    tray.innerHTML = t.items.map(([id, label]) => btn(id, label)).join('');
+    tray.scrollLeft = 0;
+    syncPressed();
+    updateCue();
+  };
+  const syncPressed = () => {
+    tabsEl.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    tray.querySelectorAll<HTMLButtonElement>('[data-id]').forEach((b) => {
+      const id = b.dataset.id!;
+      let on = id === input.tool;
+      if (id in GRAV) on = world.gravity.y === G_BASE * GRAV[id];
+      if (id === 'slow') on = G.slow;
+      if (id !== 'tidy') b.setAttribute('aria-pressed', String(on));
+    });
+  };
+  const updateCue = () => { const more = tray.scrollWidth - tray.clientWidth - tray.scrollLeft > 8; $('shelf').classList.toggle('more', more); };
+  tray.addEventListener('scroll', updateCue);
+  new ResizeObserver(updateCue).observe(tray);
+
+  tabsEl.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tab]'); if (!b) return;
+    unlockAudio(); tab = b.dataset.tab!; sfx.click(); renderTray();
+  });
+
+  tray.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-id]'); if (!b) return;
+    unlockAudio();
+    const id = b.dataset.id!;
+    if (id in GRAV) { world.gravity = { x: 0, y: G_BASE * GRAV[id] }; G.gravMode = GRAV[id]; for (const e2 of G.ents) for (const p of e2.parts) p.body.wakeUp(); if (id === 'float') for (const e2 of G.ents) for (const p of e2.parts) if (!p.body.isFixed()) p.body.applyImpulse({ x: 0, y: -p.body.mass() * 1.5 }, true); sfx.sparkle(); }
+    else if (id === 'slow') { G.slow = !G.slow; sfx.click(); }
+    else if (id === 'tidy') { /* handled by hold */ }
+    else { input.tool = id; sfx.click(); }
+    syncPressed();
+  });
+
+  // hold to tidy up: a ring fills, then everything goes (Undo brings it back)
+  let holdStart = 0, raf = 0;
+  const stopHold = () => { holdStart = 0; cancelAnimationFrame(raf); tray.querySelector<HTMLElement>('[data-id=tidy]')?.style.setProperty('--p', '0'); };
+  tray.addEventListener('pointerdown', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-id=tidy]'); if (!b) return;
+    holdStart = performance.now();
+    const step = () => {
+      if (!holdStart) return;
+      const p = Math.min(1, (performance.now() - holdStart) / 1100);
+      b.style.setProperty('--p', String(p));
+      if (p >= 1) { stopHold(); onTidy(); return; }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  });
+  for (const t of ['pointerup', 'pointerleave', 'pointercancel']) tray.addEventListener(t, stopHold);
+
+  // header buttons
+  const undoB = $('bUndo'), pauseB = $('bPause'), soundB = $('bSound');
+  undoB.innerHTML = ICONS.undo; pauseB.innerHTML = ICONS.pause; soundB.innerHTML = ICONS.soundOn;
+  G.onUndoChange = () => { undoB.toggleAttribute('disabled', G.undo.length === 0); };
+  G.onUndoChange();
+  undoB.onclick = () => { unlockAudio(); doUndo(); };
+  pauseB.onclick = () => { G.paused = !G.paused; pauseB.innerHTML = G.paused ? ICONS.play : ICONS.pause; pauseB.setAttribute('aria-pressed', String(G.paused)); $('stage').classList.toggle('paused', G.paused); };
+  soundB.onclick = () => { unlockAudio(); setSound(!soundOn()); soundB.innerHTML = soundOn() ? ICONS.soundOn : ICONS.soundOff; soundB.setAttribute('aria-pressed', String(soundOn())); if (soundOn()) sfx.pop(); };
+
+  input.onFull = () => { const s = $('shelf'); s.classList.remove('full'); void s.offsetWidth; s.classList.add('full'); };
+  renderTray();
+}
+
+export function tidyAll() {
+  const specs: Spec[] = [];
+  for (const e of [...G.ents]) { if (e.kind === 'drop' || e.kind === 'bubble') { removeEnt(e, { quiet: true }); continue; } specs.push(e.spec()); removeEnt(e, { quiet: false }); }
+  pushUndo(specs);
+  sfx.sparkle();
+}
+
+export function showGhostHint(x: number, y: number) {
+  const g = $('ghost');
+  g.innerHTML = ICONS.grab;
+  g.style.setProperty('--x', `${x}px`); g.style.setProperty('--y', `${y}px`);
+  g.classList.add('on');
+}
+export function hideGhostHint() { $('ghost').classList.remove('on'); }

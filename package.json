@@ -1,0 +1,23 @@
+{
+  "name": "griffin-playground",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An original, kid-friendly 2D physics sandbox: jointed buddies, silly toys, houses and machines.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "smoke": "node tests/smoke.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier2d-compat": "0.21.0",
+    "pixi.js": "8.23.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.63.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.1"
+  }
+}

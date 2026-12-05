@@ -1,0 +1,149 @@
+// Pointer input: one finger per thing, several fingers at once. Grabbing pulls
+// the touched point toward the finger with a soft spring, so letting go flings.
+import { world, pos, toM, toLocal, toWorld, V, PPM, RAPIER } from './physics';
+import { G, Part, makers, removeEnt, gluesOf, glueParts, unglue, touching, bodyCount, MAX_BODIES, burst, confetti } from './game';
+import { Character, Holdable } from './character';
+import { giveTo, Toy, Balloon } from './items';
+import { sfx, unlockAudio } from './sfx';
+
+export type Tool = 'grab' | 'pin' | 'glue' | 'poof' | string;
+export const input = { tool: 'grab' as Tool, onFirstTouch: () => {}, onFull: () => {} };
+
+interface Grab { part: Part; local: V; target: V; fixed: boolean; off: V; t0: number; start: V; moved: number }
+const grabs = new Map<number, Grab>();
+export const activeGrabs = () => [...grabs.values()];
+
+/** NEEDED bodies per spawn kind, for the room check */
+const COST: Record<string, number> = { buddy: 13 };
+
+export function partAt(p: V, slop = 14): Part | null {
+  let best: Part | null = null;
+  world.intersectionsWithPoint(toM(p), (c) => {
+    const q = G.byCol.get(c.handle);
+    if (q && q.ent.kind !== 'ground' && q.ent.kind !== 'drop' && q.gfx.visible && (!best || q.ent.layer >= best.ent.layer)) best = q;
+    return true;
+  });
+  if (best) return best;
+  // forgiving hit test for thin limbs and small toys
+  const pr = world.projectPoint(toM(p), true, undefined, undefined, undefined, undefined, (c) => { const q = G.byCol.get(c.handle); return !!q && q.ent.kind !== 'ground' && q.ent.kind !== 'drop' && q.gfx.visible; });
+  if (pr) { const d = Math.hypot(pr.point.x * PPM - p.x, pr.point.y * PPM - p.y); if (d <= slop) return G.byCol.get(pr.collider.handle) ?? null; }
+  return null;
+}
+
+function local(e: PointerEvent, el: HTMLElement): V { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+
+export function bindInput(el: HTMLElement) {
+  let first = true;
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); unlockAudio();
+    if (first) { first = false; input.onFirstTouch(); }
+    const p = local(e, el); G.pointer = { ...p, active: true };
+    try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    const part = partAt(p), tool = input.tool;
+
+    if (tool === 'poof') {
+      if (!part) return;
+      if (part.ent instanceof Character) part.ent.popAndReform();
+      else if (part.ent.kind !== 'pad' || true) removeEnt(part.ent, { undoable: true });
+      return;
+    }
+    if (tool === 'pin') {
+      if (!part || part.ent.kind === 'pad') return;
+      const fix = !part.pinned;
+      part.body.setBodyType(fix ? RAPIER.RigidBodyType.Fixed : RAPIER.RigidBodyType.Dynamic, true);
+      part.pinned = fix; sfx.click(); burst(pos(part.body), 3, 'star', 0xff4f6d, 2);
+      return;
+    }
+    if (tool === 'glue') {
+      if (!part) return;
+      const near = touching(part).filter((q) => !gluesOf(part).some((g) => g.a === q || g.b === q) && !(q.ent === part.ent && q.ent instanceof Character));
+      if (near.length) { for (const q of near) glueParts(part, q); sfx.glue(); burst(pos(part.body), 6, 'dot', 0xfff1a8, 3); }
+      else { const gs = gluesOf(part); if (gs.length) { gs.forEach(unglue); sfx.pop(); burst(pos(part.body), 4, 'dot', 0xffffff, 3); } else sfx.click(); }
+      return;
+    }
+    if (tool !== 'grab' && makers[tool]) {
+      if (part && giveTo(tool, part, p)) { sfx.spawn(); return; }
+      if (!part) {
+        const need = COST[tool] ?? 1;
+        if (bodyCount() + need > MAX_BODIES) { sfx.full(); input.onFull(); return; }
+        const y = Math.min(p.y, G.H - G.FLOOR - 30 * G.S);
+        const e2 = tool === 'buddy' ? makers.buddy(p.x, Math.min(p.y + 65 * G.S, G.H - G.FLOOR)) : makers[tool](p.x, tool === 'pad' ? p.y : Math.max(60, y));
+        if (e2 instanceof Character) e2.greet();
+        sfx.spawn(); burst(p, 6, 'dot');
+        return;
+      }
+      // tapping an existing thing with a spawn tool falls through to grabbing it
+    }
+    if (!part) return;
+    const g: Grab = { part, local: toLocal(part.body, p), target: p, fixed: part.body.isFixed(), off: { x: pos(part.body).x - p.x, y: pos(part.body).y - p.y }, t0: performance.now(), start: p, moved: 0 };
+    grabs.set(e.pointerId, g);
+    if (part.ent instanceof Character) { part.ent.held++; part.ent.greet(); part.ent.idle = 0; }
+  });
+
+  el.addEventListener('pointermove', (e) => {
+    const p = local(e, el); G.pointer = { ...p, active: true };
+    const g = grabs.get(e.pointerId); if (!g) return;
+    g.target = p; g.moved = Math.max(g.moved, Math.hypot(p.x - g.start.x, p.y - g.start.y));
+    // pulling a held toy away takes it from the buddy
+    const t = g.part.ent as Toy;
+    if (t instanceof Toy && t.holder && g.moved > 18) t.holder.drop(t);
+    if (g.fixed && g.part.ent.kind !== 'ground') {
+      const q = { x: p.x + g.off.x, y: Math.min(p.y + g.off.y, G.H - G.FLOOR - g.part.h / 2) };
+      if (Number.isFinite(q.x) && Number.isFinite(q.y)) g.part.body.setTranslation(toM(q), true);
+    }
+  });
+
+  const end = (e: PointerEvent) => {
+    const g = grabs.get(e.pointerId);
+    if (e.pointerType !== 'mouse') G.pointer.active = false;
+    if (!g) return;
+    grabs.delete(e.pointerId);
+    const ent = g.part.ent;
+    if (ent instanceof Character) ent.held = Math.max(0, ent.held - 1);
+    if (!ent.alive) return;
+    const quick = performance.now() - g.t0 < 280 && g.moved < 12;
+    if (quick) { ent.use(g.target); return; }
+    // drop a toy near a buddy's free hand and they grab it
+    if (ent instanceof Toy && !ent.holder) handOff(ent);
+    if (ent instanceof Balloon && !ent.tied) {
+      const hit = nearestHand(pos(ent.main.body), 60);
+      if (hit) ent.tie(hit.c.hands[hit.i].part, hit.c.handPos(hit.c.hands[hit.i]));
+    }
+  };
+  for (const t of ['pointerup', 'pointercancel'] as const) el.addEventListener(t, end);
+  el.addEventListener('pointerleave', () => { G.pointer.active = false; });
+}
+
+function nearestHand(p: V, max: number) {
+  let best: { c: Character; i: number } | null = null, bd = max;
+  for (const e of G.ents) if (e instanceof Character && e.popT <= 0) e.hands.forEach((h, i) => { if (h.item) return; const hp = e.handPos(h); const d = Math.hypot(hp.x - p.x, hp.y - p.y); if (d < bd) { bd = d; best = { c: e, i }; } });
+  return best as { c: Character; i: number } | null;
+}
+function handOff(t: Holdable) {
+  const gp = toWorld(t.main.body, t.grip);
+  const hit = nearestHand(gp, 55) ?? nearestHand(pos(t.main.body), 55);
+  if (hit) hit.c.grab(t, hit.c.hands[hit.i]);
+}
+
+/** called every physics step: pull grabbed points toward fingers */
+export function applyGrabs(dt: number) {
+  for (const g of grabs.values()) {
+    const b = g.part.body;
+    if (!g.part.ent.alive || !b.isValid()) continue;
+    if (b.isFixed()) continue;
+    const wp = toWorld(b, g.local);
+    const c = pos(b), lv = b.linvel(), w = b.angvel();
+    const rx = (wp.x - c.x) / PPM, ry = (wp.y - c.y) / PPM;
+    const vp = { x: lv.x - w * ry, y: lv.y + w * rx };
+    let dx = (g.target.x - wp.x) / PPM, dy = (g.target.y - wp.y) / PPM;
+    const want = { x: dx * 14, y: dy * 14 };
+    const sp = Math.hypot(want.x, want.y); if (sp > 40) { want.x *= 40 / sp; want.y *= 40 / sp; }
+    const ent = g.part.ent;
+    const m = ent instanceof Character ? ent.mass * 0.55 : ent instanceof Toy && ent.holder ? ent.holder.mass * 0.5 : b.mass();
+    let ix = (want.x - vp.x) * m * 0.35, iy = (want.y - vp.y) * m * 0.35 - m * world.gravity.y * dt * 0.6;
+    const im = Math.hypot(ix, iy), cap = m * 3; if (im > cap) { ix *= cap / im; iy *= cap / im; }
+    if (Number.isFinite(ix) && Number.isFinite(iy)) b.applyImpulseAtPoint({ x: ix, y: iy }, toM(wp), true);
+    dx = dy = 0;
+  }
+}
+export { confetti };
