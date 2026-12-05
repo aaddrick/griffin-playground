@@ -1,21 +1,29 @@
 import './style.css';
-import { Application, Container, Graphics } from 'pixi.js';
+import { Application, Container, Graphics, RenderTexture, Sprite } from 'pixi.js';
 import { initPhysics, world, RAPIER, pos, toWorld } from './physics';
 import { G, syncGfx, drawFx, drawBubbles, glues, makers } from './game';
 import { Character, tuneMuscles } from './character';
 import { Balloon, Bubble, Drop } from './items';
 import { bindInput, applyGrabs, activeGrabs, input } from './input';
 import { initScene, layoutScene, animateScene, rescue, starter } from './scene';
+import { pixelateIcons } from './icons';
 import { buildUI, tidyAll, showGhostHint, hideGhostHint } from './ui';
 
 async function boot() {
   await initPhysics();
   const stage = document.getElementById('stage')!;
   const app = new Application();
-  await app.init({ resizeTo: stage, backgroundAlpha: 0, antialias: true, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true });
+  await app.init({ resizeTo: stage, backgroundAlpha: 0, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
   stage.prepend(app.canvas);
   G.app = app;
-  for (let i = 0; i < 6; i++) { const c = new Container(); G.layers.push(c); app.stage.addChild(c); }
+  // Pixel art: the whole park is drawn into a small texture (one art pixel = G.PX screen px)
+  // and blown up with nearest-neighbour scaling, so every asset shares one chunky pixel grid.
+  const park = new Container();
+  const rt = RenderTexture.create({ width: 102.4, height: 64, resolution: 1, scaleMode: 'nearest', antialias: false });
+  const view = new Sprite(rt);
+  G.ui = new Container();
+  app.stage.addChild(view, G.ui);
+  for (let i = 0; i < 6; i++) { const c = new Container(); G.layers.push(c); park.addChild(c); }
   G.overlay = new Graphics(); G.fxG = new Graphics();
   G.layers[5].addChild(G.overlay, G.fxG);
 
@@ -25,6 +33,8 @@ async function boot() {
     G.W = r.width; G.H = r.height; G.FLOOR = Math.max(40, Math.min(64, r.height * 0.1));
     G.S = Math.max(0.74, Math.min(1.1, Math.min(G.W / 980, G.H / 560)));
     G.maxBodies = G.W * G.H < 450000 ? 260 : 420;
+    rt.resize(Math.ceil(G.W / G.PX), Math.ceil(G.H / G.PX));
+    park.scale.set(1 / G.PX); view.scale.set(G.PX);
     layoutScene();
   };
   initScene();
@@ -42,6 +52,7 @@ async function boot() {
   const eq = new RAPIER.EventQueue(true);
 
   bindInput(stage);
+  await pixelateIcons();
   buildUI(tidyAll);
   starter();
   const first = G.ents.find((e) => e instanceof Character) as Character | undefined;
@@ -91,6 +102,7 @@ async function boot() {
     for (const e of G.ents) e.draw(t);
     drawOverlay();
     drawFx(); drawBubbles(); animateScene(t);
+    app.renderer.render({ container: park, target: rt, clear: true, clearColor: [0, 0, 0, 0] });
   });
 
   function drawOverlay() {
@@ -100,13 +112,13 @@ async function boot() {
       if (!gl.j.isValid()) continue;
       const p = toWorld(gl.a.body, gl.la);
       const col = gl.kind === 'axle' ? 0xffc21a : gl.kind === 'hinge' ? 0xa56bff : 0xfff1a8;
-      g.circle(p.x, p.y, 5 * G.S).fill(col).stroke({ width: 1.5, color: 0x8a6d00, alpha: 0.6 });
+      g.circle(p.x, p.y, 5 * G.S).fill(col).stroke({ width: 3, color: 0x8a6d00, alpha: 0.6 });
     }
-    for (const e of G.ents) for (const p of e.parts) if (p.pinned && p.gfx.visible) { const q = pos(p.body); g.circle(q.x, q.y, 7 * G.S).fill(0xff4f6d).stroke({ width: 2, color: 0xc43c2e }).circle(q.x - 2, q.y - 2, 2.2 * G.S).fill({ color: 0xffffff, alpha: 0.6 }); }
+    for (const e of G.ents) for (const p of e.parts) if (p.pinned && p.gfx.visible) { const q = pos(p.body); g.circle(q.x, q.y, 7 * G.S).fill(0xff4f6d).stroke({ width: 3.2, color: 0xc43c2e }).circle(q.x - 2, q.y - 2, 2.2 * G.S).fill({ color: 0xffffff, alpha: 0.6 }); }
     for (const gr of activeGrabs()) {
       if (!gr.part.ent.alive || gr.fixed) continue;
       const a = toWorld(gr.part.body, gr.local);
-      g.moveTo(a.x, a.y).lineTo(gr.target.x, gr.target.y).stroke({ width: 3, color: 0xffffff, alpha: 0.7 }).circle(gr.target.x, gr.target.y, 10).fill({ color: 0xffffff, alpha: 0.8 });
+      g.moveTo(a.x, a.y).lineTo(gr.target.x, gr.target.y).stroke({ width: 4.8, color: 0xffffff, alpha: 0.7 }).circle(gr.target.x, gr.target.y, 10).fill({ color: 0xffffff, alpha: 0.8 });
     }
   }
 

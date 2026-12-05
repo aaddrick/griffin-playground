@@ -10,3 +10,6 @@ from existing games. No network calls, analytics, ads or third-party scripts at 
   direct angular-velocity nudges in `Character.tick`. Retune with `tuneMuscles()` and check
   that buddies still stand at phone scale (G.S about 0.62).
 - UI is picture-only with 76px targets; give every button an aria-label.
+- Art is chunky pixel art: the park renders into a 1/G.PX texture (PX = 3) scaled up with
+  nearest-neighbour. Keep strokes at least 3.5*s wide so outlines survive. Shelf icons are SVGs
+  pixelated at boot by `pixelateIcons()`; speech bubbles stay crisp in `G.ui`.
