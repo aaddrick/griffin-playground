@@ -80,7 +80,10 @@ export function bindInput(el: HTMLElement) {
     }
     if (!part) return;
     const g: Grab = { part, local: toLocal(part.body, p), target: p, fixed: part.body.isFixed(), off: { x: pos(part.body).x - p.x, y: pos(part.body).y - p.y }, t0: performance.now(), start: p, moved: 0 };
-    if (part.frozen) g.group = groupOf(part).filter((q) => q.frozen).map((q) => ({ p: q, off: { x: pos(q.body).x - p.x, y: pos(q.body).y - p.y } }));
+    if (part.frozen) {
+      g.group = groupOf(part).filter((q) => q.frozen).map((q) => ({ p: q, off: { x: pos(q.body).x - p.x, y: pos(q.body).y - p.y } }));
+      for (const x of g.group) x.p.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
+    }
     grabs.set(e.pointerId, g);
     if (part.ent instanceof Character) { input.onGrabBuddy(); part.ent.held++; part.ent.greet(); part.ent.idle = 0; }
   });
@@ -94,9 +97,7 @@ export function bindInput(el: HTMLElement) {
     const t = g.part.ent as Toy;
     if (t instanceof Toy && t.holder && g.moved > 18) t.holder.drop(t);
     if (g.group) {
-      const lowest = Math.max(...g.group.map((x) => p.y + x.off.y + (x.p.box?.b ?? x.p.h / 2)));
-      const lift = Math.min(0, G.H - G.FLOOR - lowest);
-      for (const x of g.group) { const q = { x: p.x + x.off.x, y: p.y + x.off.y + lift }; if (Number.isFinite(q.x) && Number.isFinite(q.y)) x.p.body.setTranslation(toM(q), true); }
+      // the move itself happens in applyGrabs, at a capped speed, so a held build never smacks things
     } else if (g.fixed && g.part.ent.kind !== 'ground') {
       const q = { x: p.x + g.off.x, y: Math.min(p.y + g.off.y, G.H - G.FLOOR - g.part.h / 2) };
       if (Number.isFinite(q.x) && Number.isFinite(q.y)) g.part.body.setTranslation(toM(q), true);
@@ -110,6 +111,7 @@ export function bindInput(el: HTMLElement) {
     grabs.delete(e.pointerId);
     const ent = g.part.ent;
     if (ent instanceof Character) ent.held = Math.max(0, ent.held - 1);
+    if (g.group) for (const x of g.group) if (x.p.ent.alive && x.p.frozen) { x.p.body.setBodyType(RAPIER.RigidBodyType.Fixed, true); x.p.body.setLinvel({ x: 0, y: 0 }, false); }
     if (!ent.alive) return;
     const quick = performance.now() - g.t0 < 280 && g.moved < 12;
     if (quick) { ent.use(g.target); return; }
@@ -139,6 +141,17 @@ function handOff(t: Holdable) {
 /** called every physics step: pull grabbed points toward fingers */
 export function applyGrabs(dt: number) {
   for (const g of grabs.values()) {
+    if (g.group) {
+      const live = g.group.filter((x) => x.p.ent.alive && x.p.body.isValid());
+      if (!live.length) continue;
+      const lowest = Math.max(...live.map((x) => g.target.y + x.off.y + (x.p.box?.b ?? x.p.h / 2)));
+      const want = { x: g.target.x, y: g.target.y + Math.min(0, G.H - G.FLOOR - lowest) };
+      const now = { x: pos(live[0].p.body).x - live[0].off.x, y: pos(live[0].p.body).y - live[0].off.y };
+      let dx = want.x - now.x, dy = want.y - now.y; const d = Math.hypot(dx, dy), cap = 9 * G.S; // about 5 m/s at most
+      if (d > cap) { dx *= cap / d; dy *= cap / d; }
+      if (Number.isFinite(dx) && Number.isFinite(dy)) for (const x of live) { const q = pos(x.p.body); x.p.body.setNextKinematicTranslation(toM({ x: q.x + dx, y: q.y + dy })); }
+      continue;
+    }
     const b = g.part.body;
     if (!g.part.ent.alive || !b.isValid()) continue;
     if (b.isFixed()) continue;
