@@ -1,7 +1,7 @@
 // The toy shelf: picture-only buttons in five tabs, plus undo, pause and sound.
 import { ICONS } from './icons';
 import { input } from './input';
-import { G, doUndo, removeEnt, pushUndo, Spec } from './game';
+import { G, doUndo, removeEnt, pushUndo, snapshot } from './game';
 import { world, G_BASE } from './physics';
 import { sfx, setSound, soundOn, unlockAudio } from './sfx';
 
@@ -90,9 +90,11 @@ export function buildUI(onTidy: () => void) {
 }
 
 export function tidyAll() {
-  const specs: Spec[] = [];
-  for (const e of [...G.ents]) { if (e.kind === 'drop' || e.kind === 'bubble') { removeEnt(e, { quiet: true }); continue; } specs.push(e.spec()); removeEnt(e, { quiet: false }); }
-  pushUndo(specs);
+  for (const e of [...G.ents]) if (e.kind === 'drop' || e.kind === 'bubble') removeEnt(e, { quiet: true });
+  const keep = [...G.ents];
+  const batch = snapshot(keep);
+  for (const e of keep) removeEnt(e, { quiet: false });
+  pushUndo(batch);
   sfx.sparkle();
 }
 

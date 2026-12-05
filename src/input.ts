@@ -1,15 +1,16 @@
 // Pointer input: one finger per thing, several fingers at once. Grabbing pulls
 // the touched point toward the finger with a soft spring, so letting go flings.
 import { world, pos, toM, toLocal, toWorld, V, PPM, RAPIER } from './physics';
-import { G, Part, makers, removeEnt, gluesOf, glueParts, unglue, touching, bodyCount, MAX_BODIES, burst, confetti } from './game';
+import { G, Part, makers, removeEnt, gluesOf, glueParts, unglue, touching, roomFor, burst, confetti } from './game';
 import { Character, Holdable } from './character';
 import { giveTo, Toy, Balloon } from './items';
 import { sfx, unlockAudio } from './sfx';
+import { BUILD_KINDS, place, release, groupOf, buildTouches } from './build';
 
 export type Tool = 'grab' | 'pin' | 'glue' | 'poof' | string;
-export const input = { tool: 'grab' as Tool, onFirstTouch: () => {}, onFull: () => {} };
+export const input = { tool: 'grab' as Tool, onFirstTouch: () => {}, onGrabBuddy: () => {}, onFull: () => {} };
 
-interface Grab { part: Part; local: V; target: V; fixed: boolean; off: V; t0: number; start: V; moved: number }
+interface Grab { part: Part; local: V; target: V; fixed: boolean; off: V; t0: number; start: V; moved: number; group?: { p: Part; off: V }[] }
 const grabs = new Map<number, Grab>();
 export const activeGrabs = () => [...grabs.values()];
 
@@ -33,6 +34,7 @@ export function partAt(p: V, slop = 14): Part | null {
 function local(e: PointerEvent, el: HTMLElement): V { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 
 export function bindInput(el: HTMLElement) {
+  G.onEntRemoved = (e) => { for (const [id, g] of grabs) if (g.part.ent === e || g.group?.some((x) => x.p.ent === e)) grabs.delete(id); };
   let first = true;
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault(); unlockAudio();
@@ -49,6 +51,7 @@ export function bindInput(el: HTMLElement) {
     }
     if (tool === 'pin') {
       if (!part || part.ent.kind === 'pad') return;
+      if (part.frozen) { release(part); sfx.boing(); burst(pos(part.body), 6, 'star', 0xffc21a, 3); return; }
       const fix = !part.pinned;
       part.body.setBodyType(fix ? RAPIER.RigidBodyType.Fixed : RAPIER.RigidBodyType.Dynamic, true);
       part.pinned = fix; sfx.click(); burst(pos(part.body), 3, 'star', 0xff4f6d, 2);
@@ -56,7 +59,7 @@ export function bindInput(el: HTMLElement) {
     }
     if (tool === 'glue') {
       if (!part) return;
-      const near = touching(part).filter((q) => !gluesOf(part).some((g) => g.a === q || g.b === q) && !(q.ent === part.ent && q.ent instanceof Character));
+      const near = [...new Set([...touching(part), ...(BUILD_KINDS.has(part.ent.kind) ? buildTouches(part) : [])])].filter((q) => !gluesOf(part).some((g) => g.a === q || g.b === q) && !(q.ent === part.ent && q.ent instanceof Character));
       if (near.length) { for (const q of near) glueParts(part, q); sfx.glue(); burst(pos(part.body), 6, 'dot', 0xfff1a8, 3); }
       else { const gs = gluesOf(part); if (gs.length) { gs.forEach(unglue); sfx.pop(); burst(pos(part.body), 4, 'dot', 0xffffff, 3); } else sfx.click(); }
       return;
@@ -65,10 +68,11 @@ export function bindInput(el: HTMLElement) {
       if (part && giveTo(tool, part, p)) { sfx.spawn(); return; }
       if (!part) {
         const need = COST[tool] ?? 1;
-        if (bodyCount() + need > MAX_BODIES) { sfx.full(); input.onFull(); return; }
+        if (!roomFor(need)) { sfx.full(); input.onFull(); return; }
         const y = Math.min(p.y, G.H - G.FLOOR - 30 * G.S);
         const e2 = tool === 'buddy' ? makers.buddy(p.x, Math.min(p.y + 65 * G.S, G.H - G.FLOOR)) : makers[tool](p.x, tool === 'pad' ? p.y : Math.max(60, y));
         if (e2 instanceof Character) e2.greet();
+        if (BUILD_KINDS.has(tool)) place(e2.main);
         sfx.spawn(); burst(p, 6, 'dot');
         return;
       }
@@ -76,18 +80,24 @@ export function bindInput(el: HTMLElement) {
     }
     if (!part) return;
     const g: Grab = { part, local: toLocal(part.body, p), target: p, fixed: part.body.isFixed(), off: { x: pos(part.body).x - p.x, y: pos(part.body).y - p.y }, t0: performance.now(), start: p, moved: 0 };
+    if (part.frozen) g.group = groupOf(part).filter((q) => q.frozen).map((q) => ({ p: q, off: { x: pos(q.body).x - p.x, y: pos(q.body).y - p.y } }));
     grabs.set(e.pointerId, g);
-    if (part.ent instanceof Character) { part.ent.held++; part.ent.greet(); part.ent.idle = 0; }
+    if (part.ent instanceof Character) { input.onGrabBuddy(); part.ent.held++; part.ent.greet(); part.ent.idle = 0; }
   });
 
   el.addEventListener('pointermove', (e) => {
     const p = local(e, el); G.pointer = { ...p, active: true };
     const g = grabs.get(e.pointerId); if (!g) return;
+    if (!g.part.ent.alive || !g.part.body.isValid()) { grabs.delete(e.pointerId); return; }
     g.target = p; g.moved = Math.max(g.moved, Math.hypot(p.x - g.start.x, p.y - g.start.y));
     // pulling a held toy away takes it from the buddy
     const t = g.part.ent as Toy;
     if (t instanceof Toy && t.holder && g.moved > 18) t.holder.drop(t);
-    if (g.fixed && g.part.ent.kind !== 'ground') {
+    if (g.group) {
+      const lowest = Math.max(...g.group.map((x) => p.y + x.off.y + (x.p.box?.b ?? x.p.h / 2)));
+      const lift = Math.min(0, G.H - G.FLOOR - lowest);
+      for (const x of g.group) { const q = { x: p.x + x.off.x, y: p.y + x.off.y + lift }; if (Number.isFinite(q.x) && Number.isFinite(q.y)) x.p.body.setTranslation(toM(q), true); }
+    } else if (g.fixed && g.part.ent.kind !== 'ground') {
       const q = { x: p.x + g.off.x, y: Math.min(p.y + g.off.y, G.H - G.FLOOR - g.part.h / 2) };
       if (Number.isFinite(q.x) && Number.isFinite(q.y)) g.part.body.setTranslation(toM(q), true);
     }
@@ -103,6 +113,7 @@ export function bindInput(el: HTMLElement) {
     if (!ent.alive) return;
     const quick = performance.now() - g.t0 < 280 && g.moved < 12;
     if (quick) { ent.use(g.target); return; }
+    if (g.part.frozen && g.part.ent.alive) place(g.part);
     // drop a toy near a buddy's free hand and they grab it
     if (ent instanceof Toy && !ent.holder) handOff(ent);
     if (ent instanceof Balloon && !ent.tied) {

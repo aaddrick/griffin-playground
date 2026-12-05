@@ -7,6 +7,10 @@ import { sfx } from './sfx';
 export interface Part {
   body: RAPIER.RigidBody; col: RAPIER.Collider; ent: Ent; gfx: Container; role: string;
   w: number; h: number; r: number; squash: number; pinned: boolean;
+  /** local bounds (unrotated), for snapping and build touches */
+  box?: { l: number; r: number; t: number; b: number };
+  /** a building piece held in place while you build (like pinning to the background) */
+  frozen?: boolean;
 }
 export interface Spec { kind: string; x: number; y: number; angle: number; extra?: Record<string, unknown> }
 
@@ -46,7 +50,9 @@ export const G = {
   pointer: { x: -1, y: -1, active: false },
   paused: false, slow: false, gravMode: 0,
   time: 0,
-  undo: [] as Spec[][],
+  undo: [] as Batch[],
+  maxBodies: 420,
+  onEntRemoved: (_e: Ent) => {},
   onUndoChange: () => {},
 };
 export const MAX_BODIES = 420;
@@ -59,7 +65,9 @@ export function addPart(ent: Ent, o: BodyOpts, draw: (g: Graphics) => void, role
   const s = o.shape;
   const w = s.t === 'box' ? s.w : s.t === 'ball' ? s.r * 2 : s.t === 'capsule' ? s.r * 2 : 40;
   const h = s.t === 'box' ? s.h : s.t === 'ball' ? s.r * 2 : s.t === 'capsule' ? s.len + s.r * 2 : 40;
-  const part: Part = { body, col, ent, gfx, role, w, h, r: Math.max(w, h) / 2, squash: 0, pinned: !!o.fixed && ent.kind !== 'ground' && ent.kind !== 'pad' };
+  let box = { l: -w / 2, r: w / 2, t: -h / 2, b: h / 2 };
+  if (s.t === 'poly') { const xs = s.pts.filter((_, i) => i % 2 === 0), ys = s.pts.filter((_, i) => i % 2 === 1); box = { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) }; }
+  const part: Part = { body, col, ent, gfx, role, w: s.t === 'poly' ? box.r - box.l : w, h: s.t === 'poly' ? box.b - box.t : h, r: Math.max(w, h) / 2, squash: 0, pinned: !!o.fixed && ent.kind !== 'ground' && ent.kind !== 'pad', box };
   ent.parts.push(part);
   G.byCol.set(col.handle, part);
   return part;
@@ -68,10 +76,12 @@ export function addPart(ent: Ent, o: BodyOpts, draw: (g: Graphics) => void, role
 export function register<T extends Ent>(e: T): T { G.ents.push(e); return e; }
 
 export function bodyCount() { return world.bodies.len(); }
+export const roomFor = (n: number) => bodyCount() + n <= G.maxBodies;
 
 export function removeEnt(e: Ent, opts: { undoable?: boolean; quiet?: boolean } = {}) {
   if (!e.alive) return;
-  if (opts.undoable) pushUndo([e.spec()]);
+  if (opts.undoable) pushUndo(snapshot([e]));
+  G.onEntRemoved(e);
   e.cleanup();
   e.alive = false;
   for (const p of e.parts) {
@@ -85,15 +95,59 @@ export function removeEnt(e: Ent, opts: { undoable?: boolean; quiet?: boolean } 
   if (!opts.quiet) sfx.pop();
 }
 
-export function pushUndo(specs: Spec[]) {
-  if (!specs.length) return;
-  G.undo.push(specs); if (G.undo.length > 20) G.undo.shift();
+/* ---------------- undo: things plus the links between them ---------------- */
+type Ref = [number, string];
+type Link =
+  | { t: 'glue'; a: Ref; b: Ref | null; at: V }
+  | { t: 'pin'; p: Ref; frozen: boolean }
+  | { t: 'hold'; c: number; hand: number; item: number }
+  | { t: 'tie'; balloon: number; target: Ref; local: V };
+export interface Batch { specs: (Spec & { oid: number })[]; links: Link[] }
+
+const ref = (p: Part): Ref => [p.ent.id, p.role];
+/** remember a set of things and how they are glued, pinned, held and tied */
+export function snapshot(ents: Ent[]): Batch {
+  const ids = new Set(ents.map((e) => e.id)), inSet = (p: Part) => ids.has(p.ent.id);
+  const specs = ents.map((e) => ({ ...e.spec(), oid: e.id }));
+  const links: Link[] = [];
+  for (const gl of glues) {
+    const aIn = inSet(gl.a), bIn = inSet(gl.b), aG = gl.a.ent.kind === 'ground', bG = gl.b.ent.kind === 'ground';
+    if ((aIn && (bIn || bG)) || (bIn && aG)) {
+      const [x, y] = aG ? [gl.b, gl.a] : [gl.a, gl.b];
+      links.push({ t: 'glue', a: ref(x), b: y.ent.kind === 'ground' ? null : ref(y), at: toWorld(gl.a.body, gl.la) });
+    }
+  }
+  for (const e of ents) {
+    for (const p of e.parts) if (p.pinned || p.frozen) links.push({ t: 'pin', p: ref(p), frozen: !!p.frozen });
+    const c = e as Ent & { hands?: { item: Ent | null }[] };
+    c.hands?.forEach((h, i) => { if (h.item && ids.has(h.item.id)) links.push({ t: 'hold', c: e.id, hand: i, item: h.item.id }); });
+    const b = e as Ent & { tied?: Part | null; tiedAt?: V };
+    if (b.tied && inSet(b.tied) && b.tiedAt) links.push({ t: 'tie', balloon: e.id, target: ref(b.tied), local: b.tiedAt });
+  }
+  return { specs, links };
+}
+export function restore(batch: Batch) {
+  const made = new Map<number, Ent>();
+  for (const s of batch.specs) { const m = makers[s.kind]; if (m) { made.set(s.oid, m(s.x, s.y, s)); confetti({ x: s.x, y: s.y }, 6); } }
+  const part = (r: Ref) => made.get(r[0])?.parts.find((p) => p.role === r[1]);
+  for (const l of batch.links) {
+    if (l.t === 'pin') { const p = part(l.p); if (p) { p.body.setBodyType(RAPIER.RigidBodyType.Fixed, true); if (l.frozen) p.frozen = true; else p.pinned = true; } }
+  }
+  for (const l of batch.links) {
+    if (l.t === 'glue') { const a = part(l.a), b = l.b ? part(l.b) : G.ground; if (a && b) glueParts(a, b, l.at); }
+    if (l.t === 'hold') { const c = made.get(l.c) as Ent & { grab?: (i: Ent, h: unknown) => boolean; hands?: unknown[] }, it = made.get(l.item); if (c?.grab && it && c.hands) c.grab(it, c.hands[l.hand]); }
+    if (l.t === 'tie') { const b = made.get(l.balloon) as Ent & { tie?: (p: Part, at: V) => void }, p = part(l.target); if (b?.tie && p) b.tie(p, toWorld(p.body, l.local)); }
+  }
+}
+export function pushUndo(b: Batch) {
+  if (!b.specs.length) return;
+  G.undo.push(b); if (G.undo.length > 20) G.undo.shift();
   G.onUndoChange();
 }
 export function doUndo() {
-  const specs = G.undo.pop(); G.onUndoChange();
-  if (!specs) return false;
-  for (const s of specs) { const m = makers[s.kind]; if (m) { const e = m(s.x, s.y, s); confetti({ x: s.x, y: s.y }, 6); void e; } }
+  const b = G.undo.pop(); G.onUndoChange();
+  if (!b) return false;
+  restore(b);
   sfx.sparkle();
   return true;
 }

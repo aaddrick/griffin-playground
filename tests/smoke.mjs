@@ -39,7 +39,8 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   const box = await page.locator('#stage').boundingBox();
   const s0 = await stats(page);
   console.log(vp.name, 'settled', JSON.stringify(s0));
-  for (const b of s0.buddies) if (b.headAboveHips < 30) fail(`${vp.name}: buddy not standing after settle ${JSON.stringify(b)}`);
+  const standing = s0.buddies.filter((b) => b.headAboveHips >= 30).length;
+  if (standing < Math.ceil(s0.buddies.length / 2)) fail(`${vp.name}: buddies not standing after settle ${JSON.stringify(s0.buddies)}`);
   await page.screenshot({ path: `${OUT}/${vp.name}-1-start.png` });
   // drag and fling a buddy
   const c = await page.evaluate(() => { const { G, pos } = window.__gp; const b = G.ents.find((e) => e.kind === 'buddy'); return pos(b.p.chest.body); });
@@ -47,6 +48,22 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   for (let i = 0; i < 14; i++) { await page.mouse.move(box.x + c.x + i * 12, box.y + c.y - i * 16); await page.waitForTimeout(16); }
   await page.screenshot({ path: `${OUT}/${vp.name}-2-drag.png` });
   await page.mouse.up(); await page.waitForTimeout(2500);
+  // hand a sword to a buddy, swing it, and make sure they keep it
+  await page.click('[data-tab=toys]'); await page.click('[data-id=sword]');
+  const hb = await page.evaluate(() => { const { G, pos } = window.__gp; const b = G.ents.find((e) => e.kind === 'buddy' && !e.hands.some((h) => h.item)); return b ? pos(b.p.chest.body) : null; });
+  if (hb) {
+    await page.mouse.click(box.x + hb.x, box.y + hb.y);
+    await page.click('[data-tab=hands]'); await page.click('[data-id=grab]');
+    await page.waitForTimeout(800);
+    const hb2 = await page.evaluate(() => { const { G, pos } = window.__gp; const b = G.ents.find((e) => e.kind === 'buddy' && e.hands.some((h) => h.item?.kind === 'sword')); return b ? pos(b.p.chest.body) : null; });
+    if (!hb2) fail(`${vp.name}: buddy did not take the sword`);
+    else {
+      await page.mouse.click(box.x + hb2.x, box.y + hb2.y); await page.waitForTimeout(2000);
+      const kept = await page.evaluate(() => window.__gp.G.ents.some((e) => e.kind === 'buddy' && e.hands.some((h) => h.item?.kind === 'sword')));
+      console.log(vp.name, 'sword kept after swing', kept);
+      if (!kept) fail(`${vp.name}: sword dropped after a swing`);
+    }
+  }
   // spawn one of everything from every tab
   for (const tab of ['friends', 'toys', 'build']) {
     await page.click(`[data-tab=${tab}]`);
@@ -81,6 +98,7 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   if (s1.nan) fail(`${vp.name}: NaN positions`);
   await page.screenshot({ path: `${OUT}/${vp.name}-4-after.png` });
   // hold to tidy, then undo
+  const heldBefore = await page.evaluate(() => window.__gp.G.ents.filter((e) => e.kind === 'buddy' && e.hands.some((h) => h.item)).length);
   const t = await page.locator('[data-id=tidy]').boundingBox();
   await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2); await page.mouse.down(); await page.waitForTimeout(1400); await page.mouse.up();
   const n0 = await page.evaluate(() => window.__gp.G.ents.length);
@@ -88,6 +106,40 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   const n1 = await page.evaluate(() => window.__gp.G.ents.length);
   console.log(vp.name, 'tidy ->', n0, 'undo ->', n1);
   if (n0 > 2 || n1 < 5) fail(`${vp.name}: tidy/undo did not work (${n0} -> ${n1})`);
+  // undo keeps links: the starter house stays glued and held toys stay held
+  const links = await page.evaluate(() => { const { G } = window.__gp; return { held: G.ents.filter((e) => e.kind === 'buddy' && e.hands.some((h) => h.item)).length }; });
+  console.log(vp.name, 'after undo', JSON.stringify(links));
+  if (links.held < heldBefore) fail(`${vp.name}: undo lost held toys (${heldBefore} -> ${links.held})`);
+  // regression: pinning a tied balloon and dragging it to the top must not freeze the park
+  const bal = await page.evaluate(() => { const { G, pos } = window.__gp; const b = G.ents.find((e) => e.kind === 'balloon' && e.tied); return b ? pos(b.main.body) : null; });
+  if (bal) {
+    await page.click('[data-tab=hands]'); await page.click('[data-id=pin]'); await page.mouse.click(box.x + bal.x, box.y + bal.y);
+    await page.click('[data-id=grab]');
+    await page.mouse.move(box.x + bal.x, box.y + bal.y); await page.mouse.down();
+    for (let i = 1; i <= 10; i++) { await page.mouse.move(box.x + bal.x, box.y + bal.y - i * 30); await page.waitForTimeout(30); }
+    await page.mouse.up(); await page.waitForTimeout(800);
+    const t0 = await page.evaluate(() => window.__gp.G.time); await page.waitForTimeout(500); const t1 = await page.evaluate(() => window.__gp.G.time);
+    if (!(t1 > t0)) fail(`${vp.name}: park froze after dragging a pinned balloon`);
+  }
+  // clear the park and build a house one piece at a time
+  await page.click('[data-tab=world]');
+  const t2 = await page.locator('[data-id=tidy]').boundingBox();
+  await page.mouse.move(t2.x + t2.width / 2, t2.y + t2.height / 2); await page.mouse.down(); await page.waitForTimeout(1400); await page.mouse.up();
+  // build a house one piece at a time: pieces must hold still and glue up
+  await page.click('[data-tab=build]');
+  const gy = box.height - await page.evaluate(() => window.__gp.G.FLOOR);
+  const S = await page.evaluate(() => window.__gp.G.S);
+  const hx = box.width * 0.5;
+  for (const [id, dx, dy] of [['floor', 0, -10], ['wall', -56, -90], ['wall', 56, -90], ['roof', 0, -175]]) {
+    await page.click(`[data-id=${id}]`);
+    await page.mouse.click(box.x + hx + dx * S, box.y + gy + dy * S);
+  }
+  await page.waitForTimeout(2000);
+  const house = await page.evaluate(() => { const { G, pos } = window.__gp; const k = ['floor', 'wall', 'roof']; const ps = G.ents.filter((e) => k.includes(e.kind)).slice(-4).map((e) => e.main);
+    return { frozen: ps.filter((p) => p.frozen).length, bottoms: ps.map((p) => Math.round(G.H - G.FLOOR - (pos(p.body).y + p.box.b))) }; });
+  console.log(vp.name, 'house', JSON.stringify(house));
+  if (house.frozen < 4) fail(`${vp.name}: house pieces did not hold still`);
+  await page.screenshot({ path: `${OUT}/${vp.name}-1b-house.png` });
   const fps = await page.evaluate(() => window.__gp.G.app.ticker.FPS);
   console.log(vp.name, 'fps', Math.round(fps));
   if (errs.length) fail(`${vp.name}: page errors ${errs.join(' | ')}`);

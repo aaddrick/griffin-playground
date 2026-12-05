@@ -2,7 +2,8 @@
 // for anything that escapes, and the starting scene.
 import { Graphics, Container } from 'pixi.js';
 import { world, makeBody, pos, toM, finite, RAPIER } from './physics';
-import { G, Ent, Part, makers, glueParts } from './game';
+import { G, Ent, Part, makers } from './game';
+import { place } from './build';
 import { Character } from './character';
 import { Toy, Balloon } from './items';
 
@@ -31,8 +32,13 @@ export function initScene() {
   }
 }
 
+let lastGround = NaN;
 export function layoutScene() {
   const { W, H, FLOOR } = G;
+  // anything held in place rides along when the ground line moves (window resize, rotation)
+  const shift = Number.isFinite(lastGround) ? H - FLOOR - lastGround : 0;
+  lastGround = H - FLOOR;
+  if (shift) for (const e of G.ents) for (const p of e.parts) if (p.body.isFixed()) { const q = pos(p.body); p.body.setTranslation(toM({ x: q.x, y: q.y + shift }), true); }
   G.ground.body.setTranslation(toM({ x: W / 2, y: H - FLOOR + 200 }), true);
   G.walls[0].setTranslation(toM({ x: -200, y: H / 2 }), true);
   G.walls[1].setTranslation(toM({ x: W + 200, y: H / 2 }), true);
@@ -91,12 +97,11 @@ export function rescue() {
 export function starter() {
   const { W, H, FLOOR, S } = G, gy = H - FLOOR;
   const hx = W * 0.62;
-  const fl = makers.floor(hx, gy - 9 * S);
-  const wl = makers.wall(hx - 56 * S, gy - 18 * S - 60 * S), wr = makers.wall(hx + 56 * S, gy - 18 * S - 60 * S);
-  const roof = makers.roof(hx, gy - 18 * S - 120 * S - 22 * S);
-  for (const [a, b] of [[fl, wl], [fl, wr], [wl, roof], [wr, roof]] as const) glueParts(a.main, b.main);
-  glueParts(fl.main, G.ground);
-  makers.window(hx, gy - 18 * S - 75 * S);
+  const fl = makers.floor(hx, gy - 9 * S); place(fl.main);
+  const wl = makers.wall(hx - 56 * S, gy - 18 * S - 60 * S); place(wl.main);
+  const wr = makers.wall(hx + 56 * S, gy - 18 * S - 60 * S); place(wr.main);
+  const roof = makers.roof(hx, gy - 18 * S - 120 * S - 22 * S); place(roof.main);
+  const win = makers.window(hx, gy - 18 * S - 75 * S); place(win.main);
   const b1 = makers.buddy(W * 0.22, gy) as Character;
   const b2 = makers.buddy(W * 0.4, gy) as Character;
   const sq = makers.squirter(W * 0.4, gy - 200 * S) as Toy;

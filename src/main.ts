@@ -23,7 +23,8 @@ async function boot() {
     const r = stage.getBoundingClientRect();
     if (Math.abs(r.width - G.W) < 1 && Math.abs(r.height - G.H) < 1 && G.ents.length) return;
     G.W = r.width; G.H = r.height; G.FLOOR = Math.max(40, Math.min(64, r.height * 0.1));
-    G.S = Math.max(0.62, Math.min(1.1, Math.min(G.W / 980, G.H / 560)));
+    G.S = Math.max(0.74, Math.min(1.1, Math.min(G.W / 980, G.H / 560)));
+    G.maxBodies = G.W * G.H < 450000 ? 260 : 420;
     layoutScene();
   };
   initScene();
@@ -45,7 +46,7 @@ async function boot() {
   starter();
   const first = G.ents.find((e) => e instanceof Character) as Character | undefined;
   if (first) { const p = pos(first.p.chest.body); showGhostHint(p.x, p.y); }
-  input.onFirstTouch = hideGhostHint;
+  input.onGrabBuddy = hideGhostHint;
 
   const STEP = 1 / 60;
   let acc = 0;
@@ -60,7 +61,12 @@ async function boot() {
         G.time += dt;
         applyGrabs(dt);
         for (const e of [...G.ents]) if (e.alive) e.tick(dt);
-        world.step(eq, hooks);
+        try { world.step(eq, hooks); } catch (err) {
+          // the physics engine cannot recover from an internal panic: say oops and start fresh
+          console.error(err); G.paused = true;
+          const s = document.getElementById('stage'); if (s) s.classList.add('oops');
+          setTimeout(() => location.reload(), 900); return;
+        }
         eq.drainCollisionEvents((h1, h2, started) => {
           if (!started) return;
           const a = G.byCol.get(h1), b = G.byCol.get(h2); if (!a || !b) return;
