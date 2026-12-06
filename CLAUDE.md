@@ -17,3 +17,7 @@ from existing games. No network calls, analytics, ads or third-party scripts at 
   G.camX (drag empty space, side arrows, or G.follow for a driving car). Input converts to world
   px in `local()`. Water and lava tubs live in `src/zones.ts` (lava only boings things out and
   makes buddies sooty; water floats things and washes soot off). Cars are in `src/car.ts`.
+- Buddies have a small brain (`Character.think`): walk, sit, nap, wave, fetch nearby toys, only
+  while free (never when held, dizzy, riding or floating). Sit/ride poses are joint motor
+  targets (`poseTarget`), not velocity nudges. Four shapes (buddy, bean, stretch, robot) share
+  the rig via `SHAPES`; `g0` is the feet-to-hips offset.

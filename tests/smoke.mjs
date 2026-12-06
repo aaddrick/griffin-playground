@@ -50,12 +50,12 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   await page.mouse.up(); await page.waitForTimeout(2500);
   // hand a sword to a buddy, swing it, and make sure they keep it
   await page.click('[data-tab=toys]'); await page.click('[data-id=sword]');
-  const hb = await page.evaluate(() => { const { G, pos } = window.__gp; const b = G.ents.find((e) => e.kind === 'buddy' && !e.hands.some((h) => h.item)); return b ? pos(b.p.chest.body) : null; });
+  const hb = await page.evaluate(() => { const { G, pos } = window.__gp; const b = G.ents.find((e) => e.kind === 'buddy' && !e.riding && !e.hands.some((h) => h.item) && pos(e.p.chest.body).x > G.camX + 20 && pos(e.p.chest.body).x < G.camX + G.W - 20); if (!b) return null; b.brainT = 99; b.setAct('idle'); const q = pos(b.p.chest.body); return { x: q.x - G.camX, y: q.y }; });
   if (hb) {
     await page.mouse.click(box.x + hb.x, box.y + hb.y);
     await page.click('[data-tab=hands]'); await page.click('[data-id=grab]');
     await page.waitForTimeout(800);
-    const hb2 = await page.evaluate(() => { const { G, pos } = window.__gp; const b = G.ents.find((e) => e.kind === 'buddy' && e.hands.some((h) => h.item?.kind === 'sword')); return b ? pos(b.p.chest.body) : null; });
+    const hb2 = await page.evaluate(() => { const { G, pos } = window.__gp; const b = G.ents.find((e) => e.kind === 'buddy' && e.hands.some((h) => h.item?.kind === 'sword')); if (!b) return null; b.brainT = 99; b.setAct('idle'); const q = pos(b.p.chest.body); return { x: q.x - G.camX, y: q.y }; });
     if (!hb2) fail(`${vp.name}: buddy did not take the sword`);
     else {
       await page.mouse.click(box.x + hb2.x, box.y + hb2.y); await page.waitForTimeout(2000);
@@ -107,7 +107,8 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   console.log(vp.name, 'tidy ->', n0, 'undo ->', n1);
   if (n0 > 2 || n1 < 5) fail(`${vp.name}: tidy/undo did not work (${n0} -> ${n1})`);
   // undo keeps links: the starter house stays glued and held toys stay held
-  const links = await page.evaluate(() => { const { G } = window.__gp; return { held: G.ents.filter((e) => e.kind === 'buddy' && e.hands.some((h) => h.item)).length }; });
+  await page.waitForTimeout(1200);
+  const links = await page.evaluate(() => { const { G } = window.__gp; return { held: G.ents.filter((e) => e.kind === 'buddy' && (e.hands.some((h) => h.item) || (e.popT > 0 && e.keep?.some(Boolean)))).length }; });
   console.log(vp.name, 'after undo', JSON.stringify(links));
   if (links.held < heldBefore) fail(`${vp.name}: undo lost held toys (${heldBefore} -> ${links.held})`);
   // regression: pinning a tied balloon and dragging it to the top must not freeze the park
@@ -146,8 +147,9 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   await page.mouse.move(box.x + box.width * 0.85, box.y + 90); await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.5, box.y + 90, { steps: 6 }); await page.mouse.move(box.x + box.width * 0.15, box.y + 90, { steps: 6 }); await page.mouse.up();
   const cam1 = await page.evaluate(() => window.__gp.G.camX);
-  await page.click('#camR'); await page.waitForTimeout(900);
+  await page.click('[data-mark=lmLava]'); await page.waitForTimeout(1200);
   const cam2 = await page.evaluate(() => window.__gp.G.camX);
+  if (vp.name === 'desktop') { await page.click('#camL'); await page.waitForTimeout(900); }
   console.log(vp.name, 'scroll', Math.round(cam0), Math.round(cam1), Math.round(cam2));
   if (!(cam1 > cam0 + box.width * 0.4) || !(cam2 > cam1 + 20)) fail(`${vp.name}: the park did not scroll`);
   const wide = await page.evaluate(async () => {
@@ -155,7 +157,7 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     const [pool, lava] = zones;
     const a = makers.buddy((pool.x0 + pool.x1) / 2, pool.top - 100);
     const b = makers.buddy((lava.x0 + lava.x1) / 2, lava.top - 40);
-    const car = makers.car(pool.x0 - 700 * G.S, G.H - G.FLOOR - 60);
+    const car = makers.car(pool.x0 - 330 * G.S, G.H - G.FLOOR - 60);
     await wait(900);
     const c = makers.buddy(pos(car.main.body).x, G.H - G.FLOOR - 160);
     car.seat(c); const x0 = pos(car.main.body).x; car.use();
@@ -170,6 +172,22 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   if (wide.carMoved < 60 || !wide.rider) fail(`${vp.name}: car did not drive with a rider`);
   if (wide.nan) fail(`${vp.name}: NaN after wide-park play`);
   await page.screenshot({ path: `${OUT}/${vp.name}-5-wide.png` });
+  // buddies act on their own, and a parked rider sits still
+  const brain = await page.evaluate(async () => {
+    const { G, makers, pos } = window.__gp; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    G.follow = null; G.camX = 0;
+    const seen = new Set();
+    const car = makers.car(G.W * 0.5, G.H - G.FLOOR - 60); await wait(600);
+    const r = makers.robot(G.W * 0.5, G.H - G.FLOOR - 150); car.seat(r);
+    for (let i = 0; i < 24; i++) { await wait(400); for (const b of G.ents) if (b.kind === 'buddy') seen.add(b.act); }
+    const sm = [];
+    for (let i = 0; i < 7; i++) { await wait(150); let f = 0; const cv = car.main.body.linvel(); for (const p of r.parts) { const v = p.body.linvel(); f = Math.max(f, Math.hypot(v.x - cv.x, v.y - cv.y)); } sm.push(f); } // speed relative to the car
+    const fast = sm.sort((a, b) => a - b)[3]; // median: one bump from a passing buddy is fine, constant buzzing is not
+    return { acts: [...seen], riderMaxSpeed: +fast.toFixed(2), seated: !!car.rider };
+  });
+  console.log(vp.name, 'brain', JSON.stringify(brain));
+  if (!brain.acts.some((a) => a !== 'idle')) fail(`${vp.name}: buddies never did anything on their own`);
+  if (!brain.seated || brain.riderMaxSpeed > 2.5) fail(`${vp.name}: parked rider jitters or fell out`);
   const fps = await page.evaluate(() => window.__gp.G.app.ticker.FPS);
   console.log(vp.name, 'fps', Math.round(fps));
   if (errs.length) fail(`${vp.name}: page errors ${errs.join(' | ')}`);

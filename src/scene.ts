@@ -7,6 +7,7 @@ import { place } from './build';
 import { Character } from './character';
 import { Toy, Balloon } from './items';
 import { initZones, layoutZones, zones } from './zones';
+import { Car } from './car';
 
 const bg = new Graphics();
 const clouds = new Container();
@@ -123,12 +124,14 @@ export function starter() {
   const WW = G.WW, pool = zones[0], lava = zones[1];
   // ramp with a run-up, and room to land before the pool rim
   const rx = pool.x0 - 330 * S, cx = Math.max(hx + 210 * S, rx - 330 * S);
-  makers.car(cx, gy - 45 * S);
+  const car = makers.car(cx, gy - 45 * S) as Car;
+  const rider = makers.bean(cx - 120 * S, gy) as Character; car.seat(rider);
   const rp = makers.ramp(rx, gy - 30 * S); place(rp.main);
   for (let i = 0; i < 2; i++) makers.duck(pool.x0 + (120 + i * 170) * S, pool.top - 30 * S);
   makers.ball((pool.x1 + lava.x0) / 2, gy - 120 * S);
   makers.buddy((pool.x1 + lava.x0) / 2 + 90 * S, gy);
   makers.cushion(Math.min(WW - 120 * S, lava.x1 + 200 * S), gy - 30 * S);
   makers.pad(Math.min(WW - 100 * S, lava.x1 + 420 * S), gy - 11 * S);
+  makers.chest(WW - 140 * S, gy - 30 * S);
   void RAPIER; void world;
 }

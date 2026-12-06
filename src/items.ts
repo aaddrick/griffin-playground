@@ -136,7 +136,9 @@ export class Balloon extends Ent {
   spec(): Spec { const b = super.spec(); b.extra = { col: this.col }; return b; }
   tie(p: Part, at: V) {
     const s = G.S; const lp = rot({ x: at.x - pos(p.body).x, y: at.y - pos(p.body).y }, -p.body.rotation());
-    const dist = Math.hypot(pos(this.main.body).x - at.x, pos(this.main.body).y - 25 * s - at.y);
+    // a very long string (say after undo puts an arm back down) is shortened: the balloon hops closer
+    let dist = Math.hypot(pos(this.main.body).x - at.x, pos(this.main.body).y - 25 * s - at.y);
+    if (dist > 170 * s) { this.main.body.setTranslation(toM({ x: at.x + 30 * s, y: Math.max(60, at.y - 140 * s) }), true); this.main.body.setLinvel({ x: 0, y: 0 }, true); dist = Math.hypot(30 * s, Math.min(140 * s, at.y - 60) - 25 * s); }
     this.rope = world.createImpulseJoint(RAPIER.JointData.rope(Math.max(70 * s, dist) / 50, toM({ x: 0, y: 25 * s }), toM(lp)), this.main.body, p.body, true);
     this.rope.setContactsEnabled(false); this.main.body.setLinearDamping(3); this.tied = p; this.tiedAt = lp; sfx.squeak();
   }
@@ -147,7 +149,7 @@ export class Balloon extends Ent {
     const lift = this.tied ? (g > 0 ? 9 + g * 0.15 : 1.5) * G.S * G.S : b.mass() * 5;
     b.applyImpulse({ x: Math.sin(G.time * 1.3 + this.id) * 0.25 * dt, y: -lift * dt }, true);
     // loose balloons drift off the top and pop into confetti
-    if (!b.isFixed() && pos(b).y < 26 * G.S) { const p = pos(b); confetti({ x: p.x, y: 20 }, 16); sfx.pop(); removeEnt(this, { quiet: true }); }
+    if (!b.isFixed() && !this.tied && pos(b).y < 26 * G.S) { const p = pos(b); confetti({ x: p.x, y: 20 }, 16); sfx.pop(); removeEnt(this, { quiet: true }); }
   }
   use() { const p = pos(this.main.body); confetti(p, 20); sfx.pop(); removeEnt(this, { quiet: true }); }
   hit() { sfx.squeak(); }
@@ -295,3 +297,36 @@ export function giveTo(kind: string, target: Part, at: V): boolean {
 
 export const TOY_KINDS = Object.keys(TOYS);
 export { star, confetti };
+
+/* ---------------- treasure chest: tap it for a surprise toy ---------------- */
+export class Chest extends Ent {
+  open = 0; lid: Graphics;
+  constructor(x: number, y: number, sp?: Spec) {
+    super('chest'); this.layer = 1;
+    const s = G.S, w = 70 * s, h = 44 * s;
+    addPart(this, { x, y, angle: sp?.angle ?? 0, shape: { t: 'box', w, h, r: 4 * s }, density: 2, friction: 0.9 }, (g) => {
+      g.rect(-w / 2, -h / 2, w, h).fill(0xb0703a).stroke({ width: 4.5 * s, color: 0x5e3a1a });
+      g.rect(-w / 2, -h / 2 + 10 * s, w, 6 * s).fill(0xffc21a).rect(-5 * s, -h / 2 + 6 * s, 10 * s, 14 * s).fill(0xffc21a).stroke({ width: 3.5 * s, color: 0xa87a00 });
+      for (const x0 of [-w / 2 + 8 * s, w / 2 - 14 * s]) g.rect(x0, -h / 2, 6 * s, h).fill(0x8a5428);
+    });
+    this.lid = new Graphics(); this.main.gfx.addChild(this.lid);
+  }
+  draw() {
+    const s = G.S, w = 70 * s, h = 44 * s, a = Math.min(1, this.open) * 1.1;
+    this.lid.clear(); this.lid.position.set(-w / 2, -h / 2); this.lid.rotation = -a;
+    this.lid.roundRect(0, -16 * s, w, 16 * s, 8 * s).fill(0xc98446).stroke({ width: 4.5 * s, color: 0x5e3a1a }).rect(w / 2 - 5 * s, -6 * s, 10 * s, 8 * s).fill(0xffc21a);
+    if (this.open > 0) this.lid.circle(w / 2, 10 * s, 14 * s).fill({ color: 0xfff1a8, alpha: 0.5 * Math.min(1, this.open) });
+  }
+  tick(dt: number) { if (this.open > 0) this.open = Math.max(0, this.open - dt * 0.4); }
+  use() {
+    if (this.open > 0.6 || !roomFor(4)) return;
+    this.open = 2.5;
+    const p = pos(this.main.body);
+    confetti({ x: p.x, y: p.y - 30 * G.S }, 30); sfx.sparkle();
+    const kind = pick(['squirter', 'sword', 'wand', 'popper', 'ball', 'duck', 'balloon', 'cushion']);
+    const t = makers[kind](p.x, p.y - 70 * G.S);
+    t.main.body.setLinvel({ x: rnd(-2, 2), y: -7 }, true);
+    say(this, this.main, pick(['Treasure!', 'Ooh!', 'Surprise!']));
+  }
+}
+makers.chest = (x, y, s) => register(new Chest(x, y, s));

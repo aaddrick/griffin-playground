@@ -4,7 +4,7 @@
 import { Graphics } from 'pixi.js';
 import { world, makeBody, pos, toM } from './physics';
 import { G, Ent, Part, burst, drip, say } from './game';
-import { Character } from './character';
+import { Character, noWalk } from './character';
 import { sfx } from './sfx';
 
 export interface Zone { kind: 'water' | 'lava'; x0: number; x1: number; top: number; rims: Part[]; fx: number; w: number; h: number }
@@ -12,7 +12,7 @@ export const zones: Zone[] = [];
 const art = new Graphics();
 const inside = new WeakMap<Part, boolean>();
 const cool = new WeakMap<Ent, number>();
-const HOT = ['Hot hot!', 'Yowie!', 'Toasty!', 'Ooh warm!', 'Hot toes!'];
+const HOT = ['Hot hot!', 'Toasty!', 'Ooh warm!', 'Hot toes!', 'Hop hop!'];
 
 /** f = centre as a fraction of the world width; w, h in px at S = 1 */
 function makeZone(kind: Zone['kind'], fx: number, w: number, h: number, ground: Ent) {
@@ -38,6 +38,7 @@ export function layoutZones() {
   for (const z of zones) {
     const cx = G.WW * z.fx, hw = z.w * G.S / 2, rh = z.rims[0].h;
     z.x0 = cx - hw; z.x1 = cx + hw; z.top = gy - rh + 12 * G.S;
+    noWalk[zones.indexOf(z)] = z;
     z.rims[0].body.setTranslation(toM({ x: z.x0 - z.rims[0].w / 2, y: gy - rh / 2 }), true);
     z.rims[1].body.setTranslation(toM({ x: z.x1 + z.rims[1].w / 2, y: gy - rh / 2 }), true);
   }
@@ -61,7 +62,8 @@ export function stepZones(dt: number) {
       // water: lift by displaced volume, soft drag, splash on the way in
       const frac = Math.min(1, Math.max(0.15, (q.y - z.top) / Math.max(10, p.h) + 0.5));
       const vol = b.mass() / Math.max(0.2, p.col.density());
-      b.applyImpulse({ x: 0, y: -vol * 1.25 * g * frac * dt }, true);
+      const buoy = (e as Ent & { buoy?: number }).buoy ?? 1;
+      b.applyImpulse({ x: 0, y: -vol * 1.25 * buoy * g * frac * dt }, true);
       const v = b.linvel(), k = Math.max(0, 1 - 2.6 * dt);
       b.setLinvel({ x: v.x * k, y: v.y * k }, true); b.setAngvel(b.angvel() * k, true);
       if (!was) {
