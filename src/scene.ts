@@ -6,6 +6,7 @@ import { G, Ent, Part, makers } from './game';
 import { place } from './build';
 import { Character } from './character';
 import { Toy, Balloon } from './items';
+import { initZones, layoutZones, zones } from './zones';
 
 const bg = new Graphics();
 const clouds = new Container();
@@ -13,28 +14,29 @@ let sun: Graphics;
 
 export function initScene() {
   G.layers[0].addChild(bg, clouds);
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 12; i++) {
     const c = new Graphics();
     c.circle(0, 0, 22).circle(26, -10, 27).circle(54, 0, 21).circle(28, 6, 20).fill({ color: 0xffffff, alpha: 0.9 });
-    c.position.set(i * 280 + 40, 50 + i * 34); c.scale.set(0.8 + (i % 2) * 0.3);
+    c.position.set(i * 330 + 40, 50 + (i % 4) * 34); c.scale.set(0.8 + (i % 2) * 0.3);
     clouds.addChild(c);
   }
   sun = new Graphics(); G.layers[0].addChild(sun);
   // ground and walls are a real entity so things can be glued to the ground
   const ground = new Ent('ground'); ground.layer = 0;
-  const { body, col } = makeBody({ x: 0, y: 0, fixed: true, shape: { t: 'box', w: 6000, h: 400 }, friction: 0.9, restitution: 0.1 });
-  const part: Part = { body, col, ent: ground, gfx: new Container(), role: 'ground', w: 6000, h: 400, r: 3000, squash: 0, pinned: false };
+  const { body, col } = makeBody({ x: 0, y: 0, fixed: true, shape: { t: 'box', w: 20000, h: 400 }, friction: 0.9, restitution: 0.1 });
+  const part: Part = { body, col, ent: ground, gfx: new Container(), role: 'ground', w: 20000, h: 400, r: 3000, squash: 0, pinned: false };
   ground.parts.push(part); G.byCol.set(col.handle, part); G.ground = part;
   for (let i = 0; i < 3; i++) {
-    const w = makeBody({ x: 0, y: 0, fixed: true, shape: i < 2 ? { t: 'box', w: 400, h: 6000 } : { t: 'box', w: 6000, h: 400 }, friction: 0.6 });
+    const w = makeBody({ x: 0, y: 0, fixed: true, shape: i < 2 ? { t: 'box', w: 400, h: 6000 } : { t: 'box', w: 20000, h: 400 }, friction: 0.6 });
     const wp: Part = { body: w.body, col: w.col, ent: ground, gfx: new Container(), role: 'wall', w: 400, h: 6000, r: 3000, squash: 0, pinned: false };
     G.byCol.set(w.col.handle, wp); G.walls.push(w.body);
   }
+  initZones(ground);
 }
 
 let lastGround = NaN;
 export function layoutScene() {
-  const { W, H, FLOOR } = G;
+  const { WW: W, H, FLOOR } = G;
   // anything held in place rides along when the ground line moves (window resize, rotation)
   const shift = Number.isFinite(lastGround) ? H - FLOOR - lastGround : 0;
   lastGround = H - FLOOR;
@@ -53,6 +55,7 @@ export function layoutScene() {
   bg.rect(0, H - FLOOR, W, FLOOR).fill(0x6cc644).rect(0, H - FLOOR, W, 8).fill(0x86d95a);
   for (let x = 10; x < W; x += 34) bg.poly([x, H - FLOOR + 22, x + 5, H - FLOOR + 9, x + 10, H - FLOOR + 22]).fill(0x5bb336);
   drawSun(0);
+  layoutZones();
   // keep things inside after a resize: lift or slide whole things, never single parts
   for (const e of G.ents) {
     let dy = 0, dx = 0;
@@ -61,13 +64,15 @@ export function layoutScene() {
       const q = pos(p.body);
       dy = Math.min(dy, H - FLOOR - (q.y + p.h / 2) - 1);
       if (q.x > W - 10) dx = Math.min(dx, W - 30 - q.x);
+      // never leave anything stuck inside a stone rim after a resize
+      for (const z of zones) for (const r of z.rims) { const rq = pos(r.body); if (Math.abs(q.x - rq.x) < r.w / 2 + 4 && q.y > rq.y - r.h / 2) dy = Math.min(dy, rq.y - r.h / 2 - (q.y + p.h / 2) - 2); }
     }
     if (dy < -3 || dx < 0) for (const p of e.parts) { const q = pos(p.body); p.body.setTranslation(toM({ x: q.x + dx, y: q.y + (dy < -3 ? dy : 0) }), true); }
   }
 }
 
 function drawSun(t: number) {
-  const x = G.W - 80, y = 70; sun.clear();
+  const x = G.W - 80, y = 70; sun.clear(); // drawn in screen space: animateScene keeps it with the camera
   sun.circle(x, y, 36).fill(0xffe066);
   // a sleepy sun face
   const ink = { width: 4, color: 0xd99a00, cap: 'round' as const };
@@ -77,7 +82,8 @@ function drawSun(t: number) {
 }
 
 export function animateScene(t: number) {
-  clouds.children.forEach((c, i) => { c.x += 0.12 * (i + 1) * 0.5; if (c.x > G.W + 80) c.x = -120; });
+  clouds.children.forEach((c, i) => { c.x += 0.12 * ((i % 4) + 1) * 0.5; if (c.x > G.WW + 80) c.x = -120; });
+  sun.x = G.camX * 0.9; // the sun drifts slowly, far away
   void t;
 }
 
@@ -86,9 +92,9 @@ export function rescue() {
   for (const e of G.ents) for (const p of e.parts) {
     const b = p.body; if (!b.isValid() || !b.isEnabled()) continue;
     const q = finite(b) ? pos(b) : { x: NaN, y: NaN };
-    if (!Number.isFinite(q.x) || !Number.isFinite(q.y) || !Number.isFinite(b.rotation()) || q.y < -300 || q.y > G.H + 300 || q.x < -300 || q.x > G.W + 300) {
-      if (e instanceof Character) { e.reformAt = { x: G.W / 2, y: G.H / 2 }; e.popAndReform(); break; }
-      b.setTranslation(toM({ x: G.W / 2, y: 80 }), true); b.setLinvel({ x: 0, y: 0 }, true); b.setAngvel(0, true); b.setRotation(0, true);
+    if (!Number.isFinite(q.x) || !Number.isFinite(q.y) || !Number.isFinite(b.rotation()) || q.y < -300 || q.y > G.H + 300 || q.x < -300 || q.x > G.WW + 300) {
+      if (e instanceof Character) { e.reformAt = { x: G.camX + G.W / 2, y: G.H / 2 }; e.popAndReform(); break; }
+      b.setTranslation(toM({ x: G.camX + G.W / 2, y: 80 }), true); b.setLinvel({ x: 0, y: 0 }, true); b.setAngvel(0, true); b.setRotation(0, true);
     }
   }
 }
@@ -108,10 +114,21 @@ export function starter() {
   b2.grab(sq, b2.hands[1]);
   // narrow screens: no starter pad, it sits under the first buddy and keeps bouncing it
   if (W >= 640) makers.pad(Math.max(70 * S, W * 0.07), gy - 11 * S);
-  makers.ball(W * 0.9, gy - 120 * S);
+  makers.ball((W * 0.4 + hx) / 2 - 30 * S, gy - 120 * S);
   const hp = b1.handPos(b1.hands[0]);
   const bl = makers.balloon(hp.x - 50 * S * b1.facing, Math.max(70, hp.y - 140 * S)) as Balloon;
   bl.tie(b1.hands[0].part, hp);
   makers.sword(hx, gy - 40 * S);
+  // further along the wide park: a car by a ramp, ducks in the pool, a ball near the lava pit
+  const WW = G.WW, pool = zones[0], lava = zones[1];
+  // ramp with a run-up, and room to land before the pool rim
+  const rx = pool.x0 - 330 * S, cx = Math.max(hx + 210 * S, rx - 330 * S);
+  makers.car(cx, gy - 45 * S);
+  const rp = makers.ramp(rx, gy - 30 * S); place(rp.main);
+  for (let i = 0; i < 2; i++) makers.duck(pool.x0 + (120 + i * 170) * S, pool.top - 30 * S);
+  makers.ball((pool.x1 + lava.x0) / 2, gy - 120 * S);
+  makers.buddy((pool.x1 + lava.x0) / 2 + 90 * S, gy);
+  makers.cushion(Math.min(WW - 120 * S, lava.x1 + 200 * S), gy - 30 * S);
+  makers.pad(Math.min(WW - 100 * S, lava.x1 + 420 * S), gy - 11 * S);
   void RAPIER; void world;
 }

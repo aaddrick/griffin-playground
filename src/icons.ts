@@ -1,6 +1,11 @@
 // Picture-only toy shelf icons (inline SVG, original art).
 const sv = (body: string) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
 export const ICONS: Record<string, string> = {
+  car: sv('<path d="M14 22l5-9h12l4 9" fill="#bff0ff" stroke="#2b2330" stroke-width="2.5" stroke-linejoin="round"/><rect x="4" y="21" width="40" height="12" rx="4" fill="#ff5d5d" stroke="#2b2330" stroke-width="2.5"/><circle cx="13" cy="35" r="6" fill="#2b2330"/><circle cx="35" cy="35" r="6" fill="#2b2330"/><circle cx="13" cy="35" r="2.5" fill="#d8dde8"/><circle cx="35" cy="35" r="2.5" fill="#d8dde8"/>'),
+  duck: sv('<rect x="6" y="24" width="34" height="16" rx="8" fill="#ffd23a" stroke="#c78f00" stroke-width="2.5"/><circle cx="30" cy="18" r="9" fill="#ffd23a" stroke="#c78f00" stroke-width="2.5"/><rect x="37" y="17" width="8" height="5" fill="#ff8a3d"/><rect x="30" y="14" width="3.5" height="3.5" fill="#1f2a44"/>'),
+  ramp: sv('<path d="M4 40h40V12z" fill="#ffc21a" stroke="#a87a00" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 40v-7M30 40v-14" stroke="#a87a00" stroke-width="2"/>'),
+  camL: sv('<path d="M30 8L12 24l18 16z" fill="#fff" stroke="#3a2e4a" stroke-width="3" stroke-linejoin="round"/>'),
+  camR: sv('<path d="M18 8l18 16-18 16z" fill="#fff" stroke="#3a2e4a" stroke-width="3" stroke-linejoin="round"/>'),
   grab: sv('<path d="M15 27V13a3 3 0 016 0v9-13a3 3 0 016 0v13-11a3 3 0 016 0v12-7a3 3 0 016 0v13c0 8-6 13-13 13-6 0-10-3-13-9l-5-8a3 3 0 015-4z" fill="#ffd9b3" stroke="#c47a45" stroke-width="2.2" stroke-linejoin="round"/>'),
   pin: sv('<circle cx="24" cy="17" r="11" fill="#ff4f6d" stroke="#c43c2e" stroke-width="2.5"/><circle cx="20" cy="13" r="3.5" fill="#fff" opacity=".7"/><path d="M24 28v15" stroke="#777" stroke-width="3.5" stroke-linecap="round"/>'),
   glue: sv('<rect x="14" y="16" width="20" height="26" rx="6" fill="#fff6c9" stroke="#d1a800" stroke-width="2.5"/><path d="M19 16v-5h10v5" fill="#ff8a3d" stroke="#b35412" stroke-width="2.5"/><path d="M24 11V5" stroke="#b35412" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="29" r="4" fill="#ffc21a"/>'),

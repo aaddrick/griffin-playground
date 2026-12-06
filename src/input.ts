@@ -5,13 +5,16 @@ import { G, Part, makers, removeEnt, gluesOf, glueParts, unglue, touching, roomF
 import { Character, Holdable } from './character';
 import { giveTo, Toy, Balloon } from './items';
 import { sfx, unlockAudio } from './sfx';
+import { seatNear } from './car';
 import { BUILD_KINDS, place, release, groupOf, buildTouches } from './build';
 
 export type Tool = 'grab' | 'pin' | 'glue' | 'poof' | string;
 export const input = { tool: 'grab' as Tool, onFirstTouch: () => {}, onGrabBuddy: () => {}, onFull: () => {} };
 
-interface Grab { part: Part; local: V; target: V; fixed: boolean; off: V; t0: number; start: V; moved: number; group?: { p: Part; off: V }[] }
+interface Grab { part: Part; local: V; target: V; sx: number; fixed: boolean; off: V; t0: number; start: V; moved: number; group?: { p: Part; off: V }[] }
 const grabs = new Map<number, Grab>();
+/** fingers dragging empty space scroll the park */
+const pans = new Map<number, { sx: number; cam: number }>();
 export const activeGrabs = () => [...grabs.values()];
 
 /** NEEDED bodies per spawn kind, for the room check */
@@ -31,7 +34,9 @@ export function partAt(p: V, slop = 14): Part | null {
   return null;
 }
 
-function local(e: PointerEvent, el: HTMLElement): V { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+/** pointer position in world px (the camera scrolls the park sideways) */
+function local(e: PointerEvent, el: HTMLElement): V { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left + G.camX, y: e.clientY - r.top }; }
+const screenX = (e: PointerEvent, el: HTMLElement) => e.clientX - el.getBoundingClientRect().left;
 
 export function bindInput(el: HTMLElement) {
   G.onEntRemoved = (e) => { for (const [id, g] of grabs) if (g.part.ent === e || g.group?.some((x) => x.p.ent === e)) grabs.delete(id); };
@@ -78,8 +83,11 @@ export function bindInput(el: HTMLElement) {
       }
       // tapping an existing thing with a spawn tool falls through to grabbing it
     }
-    if (!part) return;
-    const g: Grab = { part, local: toLocal(part.body, p), target: p, fixed: part.body.isFixed(), off: { x: pos(part.body).x - p.x, y: pos(part.body).y - p.y }, t0: performance.now(), start: p, moved: 0 };
+    if (!part) {
+      if (tool === 'grab') { pans.set(e.pointerId, { sx: screenX(e, el), cam: G.camX }); G.follow = null; G.camGoal = NaN; }
+      return;
+    }
+    const g: Grab = { part, sx: screenX(e, el), local: toLocal(part.body, p), target: p, fixed: part.body.isFixed(), off: { x: pos(part.body).x - p.x, y: pos(part.body).y - p.y }, t0: performance.now(), start: p, moved: 0 };
     if (part.frozen) {
       g.group = groupOf(part).filter((q) => q.frozen).map((q) => ({ p: q, off: { x: pos(q.body).x - p.x, y: pos(q.body).y - p.y } }));
       for (const x of g.group) x.p.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
@@ -90,12 +98,18 @@ export function bindInput(el: HTMLElement) {
 
   el.addEventListener('pointermove', (e) => {
     const p = local(e, el); G.pointer = { ...p, active: true };
+    const pan = pans.get(e.pointerId);
+    if (pan) { G.camX = Math.max(0, Math.min(G.WW - G.W, pan.cam - (screenX(e, el) - pan.sx))); return; }
     const g = grabs.get(e.pointerId); if (!g) return;
+    g.sx = screenX(e, el);
     if (!g.part.ent.alive || !g.part.body.isValid()) { grabs.delete(e.pointerId); return; }
     g.target = p; g.moved = Math.max(g.moved, Math.hypot(p.x - g.start.x, p.y - g.start.y));
     // pulling a held toy away takes it from the buddy
     const t = g.part.ent as Toy;
     if (t instanceof Toy && t.holder && g.moved > 18) t.holder.drop(t);
+    // pulling a rider out of a car
+    const c = g.part.ent;
+    if (c instanceof Character && c.riding && g.moved > 18) c.riding.unseat(c);
     if (g.group) {
       // the move itself happens in applyGrabs, at a capped speed, so a held build never smacks things
     } else if (g.fixed && g.part.ent.kind !== 'ground') {
@@ -105,6 +119,7 @@ export function bindInput(el: HTMLElement) {
   });
 
   const end = (e: PointerEvent) => {
+    pans.delete(e.pointerId);
     const g = grabs.get(e.pointerId);
     if (e.pointerType !== 'mouse') G.pointer.active = false;
     if (!g) return;
@@ -118,6 +133,7 @@ export function bindInput(el: HTMLElement) {
     if (g.part.frozen && g.part.ent.alive) place(g.part);
     // drop a toy near a buddy's free hand and they grab it
     if (ent instanceof Toy && !ent.holder) handOff(ent);
+    if (ent instanceof Character) seatNear(ent);
     if (ent instanceof Balloon && !ent.tied) {
       const hit = nearestHand(pos(ent.main.body), 60);
       if (hit) ent.tie(hit.c.hands[hit.i].part, hit.c.handPos(hit.c.hands[hit.i]));
@@ -141,6 +157,10 @@ function handOff(t: Holdable) {
 /** called every physics step: pull grabbed points toward fingers */
 export function applyGrabs(dt: number) {
   for (const g of grabs.values()) {
+    // carrying something to the screen edge scrolls the park, and the held thing comes along
+    const edge = 56;
+    if (g.sx < edge || g.sx > G.W - edge) { G.follow = null; G.camGoal = NaN; G.camX = Math.max(0, Math.min(G.WW - G.W, G.camX + (g.sx < edge ? -1 : 1) * 7 * G.S)); }
+    g.target = { x: g.sx + G.camX, y: g.target.y };
     if (g.group) {
       const live = g.group.filter((x) => x.p.ent.alive && x.p.body.isValid());
       if (!live.length) continue;

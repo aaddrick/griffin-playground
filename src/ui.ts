@@ -7,9 +7,9 @@ import { sfx, setSound, soundOn, unlockAudio } from './sfx';
 
 const TABS: { id: string; icon: string; label: string; items: [string, string][] }[] = [
   { id: 'hands', icon: 'tabHands', label: 'Hands', items: [['grab', 'Grab and throw'], ['pin', 'Stick in place'], ['glue', 'Glue together'], ['poof', 'Poof']] },
-  { id: 'friends', icon: 'tabFriends', label: 'Friends', items: [['buddy', 'Buddy'], ['ball', 'Ball'], ['balloon', 'Balloon'], ['cushion', 'Cushion'], ['pad', 'Bouncy pad']] },
-  { id: 'toys', icon: 'tabToys', label: 'Toys', items: [['squirter', 'Water squirter'], ['sword', 'Foam sword'], ['wand', 'Bubble wand'], ['popper', 'Confetti popper']] },
-  { id: 'build', icon: 'tabBuild', label: 'Build', items: [['block', 'Block'], ['plank', 'Plank'], ['wall', 'Wall'], ['floor', 'Floor'], ['roof', 'Roof'], ['window', 'Window'], ['door', 'Door'], ['wheel', 'Wheel'], ['motor', 'Motor wheel']] },
+  { id: 'friends', icon: 'tabFriends', label: 'Friends', items: [['buddy', 'Buddy'], ['ball', 'Ball'], ['balloon', 'Balloon'], ['cushion', 'Cushion'], ['pad', 'Bouncy pad'], ['duck', 'Rubber duck']] },
+  { id: 'toys', icon: 'tabToys', label: 'Toys', items: [['squirter', 'Water squirter'], ['sword', 'Foam sword'], ['wand', 'Bubble wand'], ['popper', 'Confetti popper'], ['car', 'Toy car']] },
+  { id: 'build', icon: 'tabBuild', label: 'Build', items: [['block', 'Block'], ['plank', 'Plank'], ['wall', 'Wall'], ['floor', 'Floor'], ['roof', 'Roof'], ['window', 'Window'], ['door', 'Door'], ['wheel', 'Wheel'], ['motor', 'Motor wheel'], ['ramp', 'Ramp']] },
   { id: 'world', icon: 'tabWorld', label: 'World', items: [['earth', 'Earth gravity'], ['moon', 'Moon gravity'], ['float', 'Floaty'], ['slow', 'Slow motion'], ['tidy', 'Hold to tidy up']] },
 ];
 const GRAV: Record<string, number> = { earth: 1, moon: 0.3, float: 0 };
@@ -96,6 +96,24 @@ export function tidyAll() {
   for (const e of keep) removeEnt(e, { quiet: false });
   pushUndo(batch);
   sfx.sparkle();
+}
+
+/** big arrow buttons at the sides of the park: slide the view to see more of the world */
+let camL: HTMLButtonElement, camR: HTMLButtonElement;
+export function buildCamButtons() {
+  const stage = $('stage');
+  const mk = (id: string, label: string, dir: number) => {
+    const b = document.createElement('button');
+    b.id = id; b.className = 'cam'; b.setAttribute('aria-label', label); b.title = label; b.innerHTML = ICONS[id];
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    b.addEventListener('click', () => { G.follow = null; G.camGoal = Math.max(0, Math.min(G.WW - G.W, (Number.isFinite(G.camGoal) ? G.camGoal : G.camX) + dir * G.W * 0.75)); sfx.click(); });
+    stage.appendChild(b); return b;
+  };
+  camL = mk('camL', 'Look left', -1); camR = mk('camR', 'Look right', 1);
+}
+export function updateCamButtons() {
+  if (!camL) return;
+  camL.classList.toggle('off', G.camX < 4); camR.classList.toggle('off', G.camX > G.WW - G.W - 4);
 }
 
 export function showGhostHint(x: number, y: number) {

@@ -47,6 +47,8 @@ export const G = {
   ents: [] as Ent[],
   byCol: new Map<number, Part>(),
   W: 800, H: 600, FLOOR: 64, S: 1,
+  /** world width (the park is wider than the screen) and the camera's left edge, in px */
+  WW: 2400, camX: 0, camGoal: NaN as number, follow: null as Ent | null,
   ground: null as unknown as Part,
   walls: [] as RAPIER.RigidBody[],
   pointer: { x: -1, y: -1, active: false },
@@ -261,7 +263,7 @@ export function drawBubbles() {
     const b = bubbles[i];
     if (--b.life <= 0 || !b.ent.alive) { b.c.destroy({ children: true }); bubbles.splice(i, 1); continue; }
     const p = pos(b.part.body);
-    b.c.position.set(Math.max(60, Math.min(G.W - 60, p.x)), Math.max(26, p.y - b.part.r - 40));
+    b.c.position.set(Math.max(G.camX + 60, Math.min(G.camX + G.W - 60, p.x)), Math.max(26, p.y - b.part.r - 40));
     b.c.alpha = Math.min(1, b.life / 15);
   }
 }

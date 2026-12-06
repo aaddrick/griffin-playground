@@ -13,3 +13,7 @@ from existing games. No network calls, analytics, ads or third-party scripts at 
 - Art is chunky pixel art: the park renders into a 1/G.PX texture (PX = 3) scaled up with
   nearest-neighbour. Keep strokes at least 3.5*s wide so outlines survive. Shelf icons are SVGs
   pixelated at boot by `pixelateIcons()`; speech bubbles stay crisp in `G.ui`.
+- The park is wider than the screen: positions are world px (0..G.WW); the camera's left edge is
+  G.camX (drag empty space, side arrows, or G.follow for a driving car). Input converts to world
+  px in `local()`. Water and lava tubs live in `src/zones.ts` (lava only boings things out and
+  makes buddies sooty; water floats things and washes soot off). Cars are in `src/car.ts`.

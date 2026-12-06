@@ -140,6 +140,36 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   console.log(vp.name, 'house', JSON.stringify(house));
   if (house.frozen < 4) fail(`${vp.name}: house pieces did not hold still`);
   await page.screenshot({ path: `${OUT}/${vp.name}-1b-house.png` });
+  // the wide park: drag empty sky to scroll, the side arrow, then water, lava and a car
+  await page.click('[data-tab=hands]'); await page.click('[data-id=grab]');
+  const cam0 = await page.evaluate(() => window.__gp.G.camX);
+  await page.mouse.move(box.x + box.width * 0.85, box.y + 90); await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + 90, { steps: 6 }); await page.mouse.move(box.x + box.width * 0.15, box.y + 90, { steps: 6 }); await page.mouse.up();
+  const cam1 = await page.evaluate(() => window.__gp.G.camX);
+  await page.click('#camR'); await page.waitForTimeout(900);
+  const cam2 = await page.evaluate(() => window.__gp.G.camX);
+  console.log(vp.name, 'scroll', Math.round(cam0), Math.round(cam1), Math.round(cam2));
+  if (!(cam1 > cam0 + box.width * 0.4) || !(cam2 > cam1 + 20)) fail(`${vp.name}: the park did not scroll`);
+  const wide = await page.evaluate(async () => {
+    const { G, makers, pos, zones } = window.__gp; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const [pool, lava] = zones;
+    const a = makers.buddy((pool.x0 + pool.x1) / 2, pool.top - 100);
+    const b = makers.buddy((lava.x0 + lava.x1) / 2, lava.top - 40);
+    const car = makers.car(pool.x0 - 700 * G.S, G.H - G.FLOOR - 60);
+    await wait(900);
+    const c = makers.buddy(pos(car.main.body).x, G.H - G.FLOOR - 160);
+    car.seat(c); const x0 = pos(car.main.body).x; car.use();
+    await wait(2200);
+    const bx = pos(b.p.hips.body).x;
+    return { wet: a.wet > 0, soot: b.soot > 0, outOfLava: bx < lava.x0 || bx > lava.x1, carMoved: Math.round(pos(car.main.body).x - x0), rider: !!car.rider, follow: G.follow === car,
+      nan: G.ents.some((e) => e.parts.some((p) => !Number.isFinite(pos(p.body).x))) };
+  });
+  console.log(vp.name, 'wide', JSON.stringify(wide));
+  if (!wide.wet) fail(`${vp.name}: pool did not splash a buddy`);
+  if (!wide.soot || !wide.outOfLava) fail(`${vp.name}: lava did not boing a buddy out`);
+  if (wide.carMoved < 60 || !wide.rider) fail(`${vp.name}: car did not drive with a rider`);
+  if (wide.nan) fail(`${vp.name}: NaN after wide-park play`);
+  await page.screenshot({ path: `${OUT}/${vp.name}-5-wide.png` });
   const fps = await page.evaluate(() => window.__gp.G.app.ticker.FPS);
   console.log(vp.name, 'fps', Math.round(fps));
   if (errs.length) fail(`${vp.name}: page errors ${errs.join(' | ')}`);
