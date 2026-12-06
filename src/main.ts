@@ -5,6 +5,7 @@ import { G, syncGfx, drawFx, drawBubbles, glues, cords, addCord, glueParts, make
 import { tuneMuscles } from './character';
 import { Balloon, Bubble, Drop } from './items';
 import { stepZones, drawZones, zones } from './zones';
+import { initLiquid, stepLiquid, drawLiquid, saveLiquid, loadLiquid, lavaLights, drops, spill, clearLiquid } from './liquid';
 import './car';
 import './playground';
 import { stepSignals, drawCords } from './machines';
@@ -46,6 +47,7 @@ async function boot() {
     layoutScene();
   };
   initScene();
+  initLiquid();
   resize();
   new ResizeObserver(() => { resize(); }).observe(stage);
 
@@ -70,10 +72,10 @@ async function boot() {
   let restored = false, crashed = false;
   try {
     const raw = localStorage.getItem(SAVE);
-    if (raw) { const sv = JSON.parse(raw); if (Math.abs(sv.S - G.S) < 0.02 && Math.abs(sv.H - G.H) < 40 && sv.batch?.specs?.length) { restore(sv.batch); restored = true; } }
+    if (raw) { const sv = JSON.parse(raw); if (Math.abs(sv.S - G.S) < 0.02 && Math.abs(sv.H - G.H) < 40 && sv.batch?.specs?.length) { restore(sv.batch); loadLiquid(sv.liquid); restored = true; } }
   } catch (err) { console.warn('save not restored', err); /* a broken save just means a fresh park */ }
   if (!restored) starter();
-  const save = () => { if (crashed) return; try { const keep = G.ents.filter((e) => e.kind !== 'ground' && e.kind !== 'drop' && e.kind !== 'bubble'); localStorage.setItem(SAVE, JSON.stringify({ S: G.S, H: G.H, batch: snapshot(keep) })); } catch { /* storage full or off: fine */ } };
+  const save = () => { if (crashed) return; try { const keep = G.ents.filter((e) => e.kind !== 'ground' && e.kind !== 'drop' && e.kind !== 'bubble'); localStorage.setItem(SAVE, JSON.stringify({ S: G.S, H: G.H, batch: snapshot(keep), liquid: saveLiquid() })); } catch { /* storage full or off: fine */ } };
   setInterval(save, 15000); addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   input.onGrabBuddy = tutorial.grabbed;
   startTutorial();
@@ -91,6 +93,7 @@ async function boot() {
         G.time += dt;
         applyGrabs(dt);
         stepZones(dt);
+        stepLiquid(dt);
         stepSignals();
         for (const e of [...G.ents]) if (e.alive) e.tick(dt);
         try { world.step(eq, hooks); } catch (err) {
@@ -123,7 +126,7 @@ async function boot() {
     const t = G.time;
     for (const e of G.ents) e.draw(t);
     drawNight(dtReal); drawOverlay();
-    drawZones(t); drawFx(); drawBubbles(); animateScene(t);
+    drawLiquid(t); drawZones(t); drawFx(); drawBubbles(); animateScene(t);
     moveCamera(); updateCamButtons();
     park.x = -Math.round(G.camX / G.PX); G.ui.x = -Math.round(G.camX / G.PX) * G.PX;
     app.renderer.render({ container: park, target: rt, clear: true, clearColor: [0, 0, 0, 0] });
@@ -144,6 +147,8 @@ async function boot() {
     if (G.dark < 0.01) return;
     g.rect(G.camX - 10, 0, G.W + 20, G.H).fill({ color: 0x14183a, alpha: 0.55 * G.dark });
     for (let i = 0; i < 40; i++) { const x = ((i * 977) % 1000) / 1000 * G.W, y = ((i * 571) % 1000) / 1000 * G.H * 0.5; const tw = 0.5 + 0.5 * Math.sin(G.time * 2 + i); g.rect(G.camX + x, y, 3 * G.S, 3 * G.S).fill({ color: 0xffffff, alpha: G.dark * (0.4 + 0.6 * tw) }); }
+    // lava drops glow warm in the dark
+    if (G.dark > 0.05) for (const d of lavaLights()) g.circle(d.x, d.y, 40 * G.S).fill({ color: 0xff8a3d, alpha: 0.1 * G.dark });
     for (const e of G.ents) { const lit = (e as unknown as { glow?: number }).glow ?? 0; if (e.kind === 'lamp' && lit > 0.05) { const p = pos(e.main.body); g.circle(p.x, p.y - 6 * G.S, 120 * G.S).fill({ color: 0xfff3a0, alpha: 0.12 * lit * G.dark }).circle(p.x, p.y - 6 * G.S, 70 * G.S).fill({ color: 0xfff3a0, alpha: 0.18 * lit * G.dark }); } }
   }
 
@@ -173,7 +178,7 @@ async function boot() {
   }
 
   // test hook (used by tests/smoke.mjs)
-  (window as unknown as { __gp: unknown }).__gp = { zones, G, world, makers, input, pos, tuneMuscles, RAPIER, snapshot, restore, removeEnt, cords, glues, addCord, glueParts, startTutorial, tutorialStep };
+  (window as unknown as { __gp: unknown }).__gp = { zones, G, world, makers, input, pos, tuneMuscles, RAPIER, snapshot, restore, removeEnt, cords, glues, addCord, glueParts, startTutorial, tutorialStep, drops, spill, clearLiquid };
   document.body.dataset.ready = '1';
 }
 

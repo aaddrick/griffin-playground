@@ -310,12 +310,57 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   console.log(vp.name, 'catalog', JSON.stringify(cat));
   for (const [k, v] of Object.entries(cat)) if (k === 'nan' ? v : !v) fail(`${vp.name}: catalog check ${k}`);
   await page.screenshot({ path: `${OUT}/${vp.name}-7-catalog.png` });
+  // flowing water and lava: pours spread, a bucket holds and tips, scoops from the pool, lava + water = pebbles, lava boings
+  const liq = await page.evaluate(async () => {
+    const { G, makers, pos, removeEnt, zones, spill, drops, clearLiquid } = window.__gp; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    for (const e of [...G.ents]) if (e.kind !== 'ground') removeEnt(e, { quiet: true }); clearLiquid();
+    G.follow = null; G.camGoal = NaN; G.camX = 0; const S = G.S, fy = G.H - G.FLOOR, X = G.W * 0.4, o = {};
+    for (let i = 0; i < 60; i++) { spill('water', X + (i % 6) * 6 * S, 140 + Math.floor(i / 6) * 5 * S, 0, 40); if (i % 6 === 5) await wait(30); }
+    await wait(2500); const xs = drops.map((d) => d.x); o.spreads = Math.max(...xs) - Math.min(...xs) > 100 * S;
+    clearLiquid();
+    const bk = makers.bucket(X, fy - 10 * S); await wait(600); const bp = pos(bk.main.body);
+    for (let i = 0; i < 24; i++) { spill('water', bp.x + ((i % 4) - 1.5) * 8 * S, bp.y - 110 * S); await wait(40); }
+    await wait(2000); const inB = drops.filter((d) => bk.holds(d)).length; o.bucketHolds = inB >= 12;
+    bk.use(); await wait(2500); const inB2 = drops.filter((d) => bk.holds(d)).length; o.bucketTips = inB2 < inB / 2;
+    removeEnt(bk, { quiet: true }); clearLiquid();
+    // scoop: a bucket dipped in the pool fills up
+    const pool = zones.find((z) => z.kind === 'water'); G.camX = Math.max(0, (pool.x0 + pool.x1) / 2 - G.W / 2);
+    const sb = makers.bucket((pool.x0 + pool.x1) / 2, pool.top + 30 * S); await wait(1500); o.scoops = drops.filter((d) => sb.holds(d)).length >= 8;
+    removeEnt(sb, { quiet: true }); clearLiquid(); G.camX = 0;
+    // lava meets water: steam and pebbles
+    for (let i = 0; i < 30; i++) { spill('water', X + (i % 6) * 6 * S, fy - 20 * S - Math.floor(i / 6) * 8 * S); }
+    await wait(800); for (let i = 0; i < 12; i++) { spill('lava', X + 15 * S, 120 + i * 6 * S, 0, 40); await wait(30); }
+    await wait(2500); o.pebbles = drops.some((d) => d.k === 'stone');
+    clearLiquid();
+    // lava never hurts: a buddy hops away sooty
+    const b = makers.buddy(X, fy); b.brainT = 1e9; await wait(1200);
+    for (let i = 0; i < 10; i++) { spill('lava', pos(b.p.head.body).x, pos(b.p.head.body).y - 50 * S); await wait(40); }
+    let sooty = false; for (let i = 0; i < 30 && !sooty; i++) { await wait(100); sooty = b.soot > 0; } o.lavaSoots = sooty;
+    o.lavaHarmless = b.alive && G.ents.filter((e) => e.kind === 'buddy').length === 1;
+    removeEnt(b, { quiet: true }); clearLiquid();
+    // a tap pours water when tapped on
+    const f = makers.faucet(X, fy - 200 * S); f.main.body.setBodyType(window.__gp.RAPIER.RigidBodyType.Fixed, true); f.use(); await wait(1200); o.faucet = drops.length > 10; f.use();
+    removeEnt(f, { quiet: true });
+    // the cap holds, and toys can still be made with lots of liquid about
+    for (let i = 0; i < 500; i++) spill('water', 50 + (i % 40) * 14 * S, 60 + Math.floor(i / 40) * 12 * S);
+    o.capped = drops.length <= (G.maxBodies < 300 ? 170 : 320); o.drops = drops.length;
+    await wait(1500); o.toyRoom = !!makers.ball(G.W * 0.5, 100);
+    o.nan = drops.some((d) => !Number.isFinite(d.x));
+    for (const bx of [0.3, 0.6]) { const nb = makers.buddy(G.W * bx, fy); nb.brainT = 1e9; } // friends for the checks that follow
+    return o;
+  });
+  console.log(vp.name, 'liquid', JSON.stringify(liq));
+  for (const [k, v] of Object.entries(liq)) if (k === 'nan' ? v : !v) fail(`${vp.name}: liquid check ${k}`);
+  await page.screenshot({ path: `${OUT}/${vp.name}-8-liquid.png` });
   const fps = await page.evaluate(() => window.__gp.G.app.ticker.FPS);
   console.log(vp.name, 'fps', Math.round(fps));
   // the park is saved on this device and comes back after a reload
   const before = await page.evaluate(() => { dispatchEvent(new Event('pagehide')); return window.__gp.G.ents.filter((e) => e.kind !== 'ground').length; });
   await page.reload(); await page.waitForSelector('body[data-ready="1"]', { timeout: 20000 }); await page.waitForTimeout(1500);
   const after = await page.evaluate(() => window.__gp.G.ents.filter((e) => e.kind !== 'ground').length);
+  const dropsBack = await page.evaluate(() => window.__gp.drops.length);
+  console.log(vp.name, 'liquid restored', dropsBack);
+  if (dropsBack < 50) fail(`${vp.name}: the liquid did not come back after a reload`);
   console.log(vp.name, 'saved', before, 'restored', after);
   if (Math.abs(after - before) > 2) fail(`${vp.name}: the park did not come back after a reload`);
   // tutorial: if the buddy was flung out of view, the camera glides to a buddy (no dead end)
@@ -330,7 +375,7 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     const { restore, snapshot, world } = window.__gp; const bud = G.ents.find((e) => e.kind === 'buddy');
     const one = snapshot([bud]); const big = { specs: [], links: [] };
     for (let i = 0; i < 300; i++) big.specs.push({ ...one.specs[0], oid: 900000 + i, x: 100 + (i % 20) * 60, y: 100 });
-    restore(big); const capped = world.bodies.len() <= G.maxBodies;
+    restore(big); const capped = world.bodies.len() - G.liquidN <= G.maxBodies;
     return { step: tutorialStep(), inView, ghost, cam: Math.round(G.camX), capped };
   });
   console.log(vp.name, 'tutorial seek', JSON.stringify(tut));
