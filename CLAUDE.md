@@ -21,3 +21,8 @@ from existing games. No network calls, analytics, ads or third-party scripts at 
   while free (never when held, dizzy, riding or floating). Sit/ride poses are joint motor
   targets (`poseTarget`), not velocity nudges. Four shapes (buddy, bean, stretch, robot) share
   the rig via `SHAPES`; `g0` is the feet-to-hips offset.
+- Machines live in `src/machines.ts`: sources (battery, button, lever, timer) and things that react
+  (lamp, fan, motor wheel with a wire). Wires, ropes and springs are `cords` in `src/game.ts`
+  (undo keeps them); the hinge tool is a free `glueParts(..., 'hinge')`. Never change bodies inside
+  a Rapier query callback (collect, then apply). Waving uses the shoulder motor target, not
+  velocity nudges (nudges cartwheeled buddies).

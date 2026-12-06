@@ -22,6 +22,8 @@ export class Ent {
   /** parts of the same non-zero group never collide (a buddy's own limbs, a held toy) */
   group = 0;
   layer = 2;
+  /** machines: 1 sends a signal (on), 2 does something when a signal reaches it (powered) */
+  sig: 0 | 1 | 2 = 0; on = false; powered = false;
   constructor(public kind: string) {}
   get main(): Part { return this.parts[0]; }
   tick(_dt: number): void {}
@@ -95,6 +97,7 @@ export function removeEnt(e: Ent, opts: { undoable?: boolean; quiet?: boolean } 
     p.gfx.destroy({ children: true });
   }
   glues.splice(0, glues.length, ...glues.filter((gl) => gl.a.ent.alive && gl.b.ent.alive));
+  cords.splice(0, cords.length, ...cords.filter((c) => c.a.ent.alive && c.b.ent.alive));
   const i = G.ents.indexOf(e); if (i >= 0) G.ents.splice(i, 1);
   if (!opts.quiet) sfx.pop();
 }
@@ -102,7 +105,8 @@ export function removeEnt(e: Ent, opts: { undoable?: boolean; quiet?: boolean } 
 /* ---------------- undo: things plus the links between them ---------------- */
 type Ref = [number, string];
 type Link =
-  | { t: 'glue'; a: Ref; b: Ref | null; at: V }
+  | { t: 'glue'; a: Ref; b: Ref | null; at: V; kind?: Glue['kind'] }
+  | { t: 'cord'; kind: Cord['t']; a: Ref; b: Ref | null; la: V; lb: V; len: number }
   | { t: 'pin'; p: Ref; frozen: boolean }
   | { t: 'hold'; c: number; hand: number; item: number }
   | { t: 'tie'; balloon: number; target: Ref; local: V };
@@ -118,8 +122,13 @@ export function snapshot(ents: Ent[]): Batch {
     // keep glue to anything: inside the batch, the ground, or things that stay in the park
     if (inSet(gl.a) || inSet(gl.b)) {
       const [x, y] = inSet(gl.a) ? [gl.a, gl.b] : [gl.b, gl.a];
-      links.push({ t: 'glue', a: ref(x), b: y.ent.kind === 'ground' ? null : ref(y), at: toWorld(gl.a.body, gl.la) });
+      links.push({ t: 'glue', a: ref(x), b: y.ent.kind === 'ground' ? null : ref(y), at: toWorld(gl.a.body, gl.la), kind: gl.kind === 'hinge' && gl.free ? 'hinge' : undefined });
     }
+  }
+  for (const c of cords) {
+    if (!inSet(c.a) && !inSet(c.b)) continue;
+    const [x, y, lx, ly] = inSet(c.a) ? [c.a, c.b, c.la, c.lb] : [c.b, c.a, c.lb, c.la];
+    links.push({ t: 'cord', kind: c.t, a: ref(x), b: y.ent.kind === 'ground' ? null : ref(y), la: lx, lb: ly, len: c.len });
   }
   for (const e of ents) {
     for (const p of e.parts) if (p.pinned || p.frozen) links.push({ t: 'pin', p: ref(p), frozen: !!p.frozen });
@@ -138,7 +147,8 @@ export function restore(batch: Batch) {
     if (l.t === 'pin') { const p = part(l.p); if (p) { p.body.setBodyType(RAPIER.RigidBodyType.Fixed, true); if (l.frozen) p.frozen = true; else p.pinned = true; } }
   }
   for (const l of batch.links) {
-    if (l.t === 'glue') { const a = part(l.a), b = l.b ? part(l.b) : G.ground; if (a && b) glueParts(a, b, l.at); }
+    if (l.t === 'glue') { const a = part(l.a), b = l.b ? part(l.b) : G.ground; if (a && b) glueParts(a, b, l.at, l.kind); }
+    if (l.t === 'cord') { const a = part(l.a), b = l.b ? part(l.b) : G.ground; if (a && b && a !== b) addCord(l.kind, a, b, toWorld(a.body, l.la), toWorld(b.body, l.lb), l.len); }
     if (l.t === 'hold') { const c = made.get(l.c) as Ent & { grab?: (i: Ent, h: unknown) => boolean; hands?: unknown[] }, it = made.get(l.item); if (c?.grab && it && c.hands) c.grab(it, c.hands[l.hand]); }
     if (l.t === 'tie') { const b = made.get(l.balloon) as Ent & { tie?: (p: Part, at: V) => void }, p = part(l.target); if (b?.tie && p) b.tie(p, toWorld(p.body, l.local)); }
   }
@@ -157,16 +167,18 @@ export function doUndo() {
 }
 
 /* ---------------- glue ---------------- */
-export interface Glue { j: RAPIER.ImpulseJoint; a: Part; b: Part; la: V; kind: 'fixed' | 'hinge' | 'axle' }
+export interface Glue { j: RAPIER.ImpulseJoint; a: Part; b: Part; la: V; kind: 'fixed' | 'hinge' | 'axle'; free?: boolean }
 export const glues: Glue[] = [];
 
 /** Join two parts where they are now. Wheels get an axle, doors get a hinge, the rest a weld. */
-export function glueParts(a: Part, b: Part, at?: V): Glue {
+export function glueParts(a: Part, b: Part, at?: V, force?: Glue['kind']): Glue {
   const pa = pos(a.body), pb = pos(b.body);
   let kind: Glue['kind'] = 'fixed';
   let p: V = at ?? { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
   const wheel = (x: Part) => x.ent.kind === 'wheel' || x.ent.kind === 'motor';
-  if (wheel(a) || wheel(b)) { kind = 'axle'; const w = wheel(a) ? a : b; p = pos(w.body); }
+  const free = force === 'hinge';
+  if (free) kind = 'hinge';
+  else if (wheel(a) || wheel(b)) { kind = 'axle'; const w = wheel(a) ? a : b; p = pos(w.body); }
   else if (a.ent.kind === 'door' || b.ent.kind === 'door') {
     kind = 'hinge'; const d = a.ent.kind === 'door' ? a : b, o = d === a ? b : a;
     const top = toWorld(d.body, { x: 0, y: -d.h / 2 + 6 }), bot = toWorld(d.body, { x: 0, y: d.h / 2 - 6 }), oc = pos(o.body);
@@ -178,8 +190,8 @@ export function glueParts(a: Part, b: Part, at?: V): Glue {
   else data = RAPIER.JointData.revolute(toM(la), toM(lb));
   const j = world.createImpulseJoint(data, a.body, b.body, true);
   j.setContactsEnabled(false);
-  if (kind === 'hinge') (j as RAPIER.RevoluteImpulseJoint).setLimits(-1.7, 1.7);
-  const gl: Glue = { j, a, b, la, kind };
+  if (kind === 'hinge' && !free) (j as RAPIER.RevoluteImpulseJoint).setLimits(-1.7, 1.7);
+  const gl: Glue = { j, a, b, la, kind, free };
   glues.push(gl);
   for (const x of [a.ent, b.ent]) (x as Ent & { onGlued?: (g: Glue) => void }).onGlued?.(gl);
   return gl;
@@ -187,6 +199,28 @@ export function glueParts(a: Part, b: Part, at?: V): Glue {
 export function unglue(gl: Glue) {
   if (gl.j.isValid()) world.removeImpulseJoint(gl.j, true);
   const i = glues.indexOf(gl); if (i >= 0) glues.splice(i, 1);
+}
+/* ---------------- cords: wires (signals only), ropes and springs ---------------- */
+export interface Cord { t: 'wire' | 'rope' | 'spring'; a: Part; b: Part; la: V; lb: V; len: number; j: RAPIER.ImpulseJoint | null }
+export const cords: Cord[] = [];
+/** join two things at two points (world px). A rope stops them going further apart; a spring pulls them back. */
+export function addCord(t: Cord['t'], a: Part, b: Part, pa: V, pb: V, len?: number): Cord {
+  const la = toLocal(a.body, pa), lb = toLocal(b.body, pb);
+  const L = Math.max(20 * G.S, len ?? Math.hypot(pa.x - pb.x, pa.y - pb.y));
+  let j: RAPIER.ImpulseJoint | null = null;
+  if (t === 'rope') j = world.createImpulseJoint(RAPIER.JointData.rope(L / PPM, toM(la), toM(lb)), a.body, b.body, true);
+  if (t === 'spring') {
+    // stiffness scaled by the lighter end, so a spring feels the same on a ball or a buddy
+    const m = Math.max(0.3, Math.min(a.body.isFixed() ? Infinity : a.body.mass(), b.body.isFixed() ? Infinity : b.body.mass()));
+    j = world.createImpulseJoint(RAPIER.JointData.spring(L / PPM, 60 * m, 3 * m, toM(la), toM(lb)), a.body, b.body, true);
+  }
+  const c: Cord = { t, a, b, la, lb, len: L, j };
+  cords.push(c);
+  return c;
+}
+export function removeCord(c: Cord) {
+  if (c.j && c.j.isValid()) world.removeImpulseJoint(c.j, true);
+  const i = cords.indexOf(c); if (i >= 0) cords.splice(i, 1);
 }
 export function gluesOf(p: Part) { return glues.filter((g) => g.a === p || g.b === p); }
 
