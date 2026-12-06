@@ -102,7 +102,9 @@ export class Rocket extends Ent {
     const b = this.main.body, s = G.S;
     if (this.fuel > 0) {
       this.fuel -= dt;
-      const a = b.rotation(), up = { x: Math.sin(a), y: -Math.cos(a) }, m = b.mass();
+      // lift a glued rider too (up to twice the rocket's weight), gently
+      let extra = 0; for (const gl of gluesOf(this.main)) { const o = gl.a === this.main ? gl.b : gl.a; if (o.ent !== this && o.ent.kind !== 'ground') for (const p of o.ent.parts) extra += p.body.mass(); }
+      const a = b.rotation(), up = { x: Math.sin(a), y: -Math.cos(a) }, m = b.mass() + Math.min(extra, b.mass() * 2);
       b.applyImpulse({ x: up.x * m * 40 * dt, y: up.y * m * 40 * dt }, true);
       b.setAngvel(b.angvel() * 0.8 - a * 0.3, true); // keep pointing up-ish
       if (Math.random() < 0.7) burst(toWorld(b, { x: 0, y: 34 * s }), 1, 'dot', pick([0xffc21a, 0xffffff, 0xd8d8d8]), 2);
