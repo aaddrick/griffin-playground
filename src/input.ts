@@ -5,13 +5,19 @@ import { G, Ent, Part, makers, removeEnt, gluesOf, glueParts, unglue, touching, 
 import { Character, Holdable, HAT_TOOLS } from './character';
 import { giveTo, Toy, Balloon } from './items';
 import { sfx, unlockAudio } from './sfx';
+import { tutorial } from './tutorial';
 import { seatNear } from './car';
 import { BUILD_KINDS, place, release, groupOf, buildTouches } from './build';
 
 export type Tool = 'grab' | 'pin' | 'glue' | 'poof' | string;
 export const input = { tool: 'grab' as Tool, onFirstTouch: () => {}, onGrabBuddy: () => {}, onFull: () => {},
   /** the first end chosen with the wire, rope or spring tool */
-  pick: null as { part: Part; at: V; tool: string } | null };
+  pick: null as { part: Part; at: V; tool: string; hold?: boolean } | null };
+/** let go of the first end picked with a cord tool (it was held still while choosing the second) */
+export function dropPick() {
+  const pk = input.pick; input.pick = null;
+  if (pk?.hold && pk.part.ent.alive && pk.part.body.isValid() && !pk.part.pinned && !pk.part.frozen) pk.part.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+}
 const CORD_TOOLS = new Set(['wire', 'rope', 'spring']);
 /** can this thing take a wire (machines, and motor wheels that then wait for power) */
 const wireable = (e: Ent) => e.sig !== 0;
@@ -70,7 +76,7 @@ export function bindInput(el: HTMLElement) {
     const p = local(e, el); G.pointer = { ...p, active: true };
     try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     let part = partAt(p); const tool = input.tool;
-    if (!CORD_TOOLS.has(tool)) input.pick = null;
+    if (!CORD_TOOLS.has(tool) || (input.pick && input.pick.tool !== tool)) dropPick();
 
     if (CORD_TOOLS.has(tool)) {
       const pk = input.pick;
@@ -84,17 +90,22 @@ export function bindInput(el: HTMLElement) {
       if (!pk) {
         if (!part) { const c = cordAt(p, 16 * G.S); if (c && c.t === tool) { removeCord(c); sfx.pop(); burst(p, 4, 'dot', 0xffffff, 3); } return; }
         if (!ok(part)) { sfx.click(); return; }
-        input.pick = { part, at: p, tool }; sfx.click(); burst(p, 4, 'star', 0xffc21a, 2);
+        // hold a loose thing still while the second end is chosen (buddies keep their balance on their own)
+        const hold = tool !== 'wire' && !part.body.isFixed() && !(part.ent instanceof Character);
+        if (hold) { part.body.setBodyType(RAPIER.RigidBodyType.Fixed, true); }
+        input.pick = { part, at: p, tool, hold }; sfx.click(); burst(p, 4, 'star', 0xffc21a, 2);
         return;
       }
-      input.pick = null;
+      dropPick();
       // ropes and springs can hang from the sky: tap empty space for the second end
       const other = part ?? (tool === 'wire' ? null : G.ground);
       if (!other || !ok(other) || other.ent === pk.part.ent || !pk.part.ent.alive) { sfx.click(); return; }
       const same = cords.find((c) => c.t === tool && ((c.a === pk.part && c.b === other) || (c.b === pk.part && c.a === other)));
       if (same) { removeCord(same); sfx.pop(); return; }
       const at = tool === 'wire' ? pos(other.body) : p, from = tool === 'wire' ? pos(pk.part.body) : toWorld(pk.part.body, toLocal(pk.part.body, pk.at));
-      addCord(tool as Cord['t'], pk.part, other, from, at);
+      // a buddy roped to the sky is lifted a little, so the rope makes a swing
+      const lift = tool === 'rope' && other === G.ground && pk.part.ent instanceof Character ? 0.85 : 1;
+      addCord(tool as Cord['t'], pk.part, other, from, at, Math.hypot(from.x - at.x, from.y - at.y) * lift);
       sfx.glue(); burst(at, 6, 'star', tool === 'wire' ? 0xffc21a : 0xc99a5f, 3);
       return;
     }
@@ -141,7 +152,7 @@ export function bindInput(el: HTMLElement) {
       return;
     }
     if (tool !== 'grab' && makers[tool]) {
-      if (part && giveTo(tool, part, p)) { sfx.spawn(); return; }
+      if (part && giveTo(tool, part, p)) { sfx.spawn(); tutorial.gave(); return; }
       if (!part) {
         const need = COST[tool] ?? 1;
         if (!roomFor(need)) { sfx.full(); input.onFull(); return; }
@@ -222,7 +233,7 @@ function nearestHand(p: V, max: number) {
 function handOff(t: Holdable) {
   const gp = toWorld(t.main.body, t.grip);
   const hit = nearestHand(gp, 55) ?? nearestHand(pos(t.main.body), 55);
-  if (hit) hit.c.grab(t, hit.c.hands[hit.i]);
+  if (hit && hit.c.grab(t, hit.c.hands[hit.i])) tutorial.gave();
 }
 
 /** called every physics step: pull grabbed points toward fingers */

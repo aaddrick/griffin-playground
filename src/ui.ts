@@ -1,6 +1,6 @@
-// The toy shelf: picture-only buttons in six tabs, plus undo, pause and sound.
+// The toy shelf: picture-only buttons in eight tabs, plus undo, pause and sound.
 import { ICONS } from './icons';
-import { input } from './input';
+import { input, dropPick } from './input';
 import { G, doUndo, removeEnt, pushUndo, snapshot } from './game';
 import { world, G_BASE } from './physics';
 import { zones } from './zones';
@@ -8,10 +8,12 @@ import { sfx, setSound, soundOn, unlockAudio } from './sfx';
 
 const TABS: { id: string; icon: string; label: string; items: [string, string][] }[] = [
   { id: 'hands', icon: 'tabHands', label: 'Hands', items: [['grab', 'Grab and throw'], ['pin', 'Stick in place'], ['glue', 'Glue together'], ['hinge', 'Spinny pivot'], ['rope', 'Rope'], ['spring', 'Spring'], ['poof', 'Poof']] },
-  { id: 'friends', icon: 'tabFriends', label: 'Friends', items: [['buddy', 'Buddy'], ['bean', 'Little round buddy'], ['stretch', 'Tall buddy'], ['robot', 'Robot buddy'], ['ball', 'Ball'], ['balloon', 'Balloon'], ['cushion', 'Cushion'], ['pad', 'Bouncy pad'], ['duck', 'Rubber duck'], ['puppy', 'Puppy'], ['hatTop', 'Top hat'], ['hatCrown', 'Crown'], ['hatBeanie', 'Beanie'], ['hatFlower', 'Flower'], ['hatProp', 'Propeller hat'], ['hatBow', 'Bow'], ['hatOff', 'No hat']] },
-  { id: 'toys', icon: 'tabToys', label: 'Toys', items: [['squirter', 'Water squirter'], ['sword', 'Foam sword'], ['wand', 'Bubble wand'], ['popper', 'Confetti popper'], ['maraca', 'Shaker'], ['horn', 'Honker'], ['icecream', 'Ice cream'], ['umbrella', 'Umbrella'], ['rocket', 'Rocket'], ['beachball', 'Beach ball'], ['whoopee', 'Whoopee cushion'], ['car', 'Toy car'], ['wagon', 'Wagon']] },
-  { id: 'machines', icon: 'tabMachines', label: 'Machines', items: [['wire', 'Wire'], ['battery', 'Battery'], ['button', 'Button'], ['lever', 'Lever'], ['timer', 'Blinker'], ['lamp', 'Lamp'], ['bell', 'Bell'], ['fan', 'Fan'], ['motor', 'Motor wheel']] },
-  { id: 'build', icon: 'tabBuild', label: 'Build', items: [['block', 'Block'], ['plank', 'Plank'], ['wall', 'Wall'], ['floor', 'Floor'], ['roof', 'Roof'], ['window', 'Window'], ['door', 'Door'], ['wheel', 'Wheel'], ['motor', 'Motor wheel'], ['ramp', 'Ramp'], ['stairs', 'Stairs'], ['slide', 'Slide'], ['swing', 'Swing'], ['seesaw', 'See-saw'], ['bed', 'Bed'], ['table', 'Table'], ['chair', 'Chair']] },
+  { id: 'friends', icon: 'tabFriends', label: 'Friends', items: [['buddy', 'Buddy'], ['bean', 'Little round buddy'], ['stretch', 'Tall buddy'], ['robot', 'Robot buddy'], ['puppy', 'Puppy'], ['duck', 'Rubber duck'], ['balloon', 'Balloon'], ['ball', 'Ball']] },
+  { id: 'dress', icon: 'tabDress', label: 'Dress up', items: [['hatTop', 'Top hat'], ['hatCrown', 'Crown'], ['hatBeanie', 'Beanie'], ['hatFlower', 'Flower'], ['hatProp', 'Propeller hat'], ['hatBow', 'Bow'], ['hatOff', 'No hat']] },
+  { id: 'toys', icon: 'tabToys', label: 'Toys', items: [['squirter', 'Water squirter'], ['sword', 'Foam sword'], ['wand', 'Bubble wand'], ['popper', 'Confetti popper'], ['maraca', 'Shaker'], ['horn', 'Honker'], ['icecream', 'Ice cream'], ['umbrella', 'Umbrella'], ['rocket', 'Rocket']] },
+  { id: 'play', icon: 'tabPlay', label: 'Play', items: [['swing', 'Swing'], ['slide', 'Slide'], ['seesaw', 'See-saw'], ['pad', 'Bouncy pad'], ['beachball', 'Beach ball'], ['whoopee', 'Whoopee cushion'], ['cushion', 'Cushion'], ['car', 'Toy car'], ['wagon', 'Wagon']] },
+  { id: 'build', icon: 'tabBuild', label: 'Build', items: [['block', 'Block'], ['plank', 'Plank'], ['wall', 'Wall'], ['floor', 'Floor'], ['roof', 'Roof'], ['window', 'Window'], ['door', 'Door'], ['stairs', 'Stairs'], ['ramp', 'Ramp'], ['bed', 'Bed'], ['table', 'Table'], ['chair', 'Chair']] },
+  { id: 'machines', icon: 'tabMachines', label: 'Machines', items: [['wire', 'Wire'], ['battery', 'Battery'], ['button', 'Button'], ['lever', 'Lever'], ['timer', 'Blinker'], ['lamp', 'Lamp'], ['bell', 'Bell'], ['fan', 'Fan'], ['wheel', 'Wheel'], ['motor', 'Motor wheel']] },
   { id: 'world', icon: 'tabWorld', label: 'World', items: [['earth', 'Earth gravity'], ['moon', 'Moon gravity'], ['float', 'Floaty'], ['slow', 'Slow motion'], ['night', 'Day and night'], ['tidy', 'Hold to tidy up']] },
 ];
 const GRAV: Record<string, number> = { earth: 1, moon: 0.3, float: 0 };
@@ -59,7 +61,7 @@ export function buildUI(onTidy: () => void) {
     else if (id === 'slow') { G.slow = !G.slow; sfx.click(); }
     else if (id === 'night') { G.night = !G.night; sfx.sparkle(); }
     else if (id === 'tidy') { /* handled by hold */ }
-    else { input.tool = id; sfx.click(); document.body.dataset.tool = id; }
+    else { dropPick(); input.tool = id; sfx.click(); document.body.dataset.tool = id; }
     syncPressed();
   });
 
@@ -139,10 +141,3 @@ export function updateCamButtons() {
   for (const [b] of marks) b.classList.toggle('here', b === best && bd < G.W * 0.5);
 }
 
-export function showGhostHint(x: number, y: number) {
-  const g = $('ghost');
-  g.innerHTML = ICONS.grab;
-  g.style.setProperty('--x', `${x}px`); g.style.setProperty('--y', `${y}px`);
-  g.classList.add('on');
-}
-export function hideGhostHint() { $('ghost').classList.remove('on'); }

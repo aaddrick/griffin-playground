@@ -203,7 +203,7 @@ export class Character extends Ent {
     if (Math.abs(want - this.muscle) > 0.01 || this.swingT > 0 || this.floatT > 0 || this.waveT > 0) this.setMuscle(this.muscle + (want - this.muscle) * Math.min(1, dt * 3));
 
     // a wave that starts to tip the buddy stops at once, so the arm relaxes and balance takes over
-    if (this.waveT > 0 && Math.abs(wrapAngle(this.p.chest.body.rotation())) > 0.6) { this.waveT = 0; this.setMuscle(this.muscle); }
+    if (this.waveT > 0 && Math.abs(wrapAngle(this.p.chest.body.rotation())) > 0.5) { this.waveT = 0; this.setMuscle(this.muscle); }
     // arm control: raise arms that hold toys (and swing the sword), arms up when floating
     const cr = this.p.chest.body.rotation(), f = this.facing;
     for (const sd of ['L', 'R']) {
@@ -313,7 +313,8 @@ export class Character extends Ent {
   }
   wave() {
     if (!this.free()) return;
-    const h = this.hands.find((x) => !x.item); if (!h) return;
+    if (this.hands.some((x) => x.item)) return; // busy hands don't wave (a heavy toy could tip them over)
+    const h = this.hands[Math.random() < 0.5 ? 0 : 1];
     this.waveSide = h === this.hands[0] ? 'L' : 'R'; this.waveT = 1.6; this.setMuscle(this.muscle);
     say(this, this.p.head, pick(['Hi!', 'Hello!', 'Hiya!', 'Wave!'])); sfx.hi(this.pitch);
   }

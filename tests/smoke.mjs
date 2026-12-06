@@ -236,7 +236,7 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     const up = !l2.powered; const blk = makers.block(400 * S, fy - 80 * S);
     let down = false; for (let i = 0; i < 20 && !down; i++) { await wait(100); down = l2.powered; }
     removeEnt(blk, { quiet: true }); let off = false; for (let i = 0; i < 15 && !off; i++) { await wait(100); off = !l2.powered; }
-    out.button = up && down && off; if (!out.button) out.buttonInfo = [up, down, off, Math.round(pos(btn.main.body).x), +btn.main.body.rotation().toFixed(2)];
+    out.button = up && down && off; if (!out.button) { const on = []; window.__gp.world.contactPairsWith(btn.main.col, (c2) => { const q = G.byCol.get(c2.handle); if (q) on.push(q.ent.kind); }); out.buttonInfo = [up, down, off, Math.round(pos(btn.main.body).x), +btn.main.body.rotation().toFixed(2), on.join('/')]; }
     const hb = makers.ball(600 * S, 200 * S), an = { x: 600 * S, y: 60 * S };
     const rc = addCord('rope', hb.main, G.ground, pos(hb.main.body), an); hb.main.body.setLinvel({ x: 6, y: 0 }, true);
     let maxd = 0; for (let i = 0; i < 10; i++) { await wait(100); const q = pos(hb.main.body); maxd = Math.max(maxd, Math.hypot(q.x - an.x, q.y - an.y)); }
@@ -263,13 +263,14 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     const { G, makers, pos, removeEnt } = window.__gp; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     for (const e of [...G.ents]) if (e.kind !== 'ground') removeEnt(e, { quiet: true });
     const b = makers.buddy(G.W * 0.5, G.H - G.FLOOR); b.brainT = 1e9; await wait(1500);
-    const t = makers.sword(b.handPos(b.hands[1]).x, b.handPos(b.hands[1]).y); b.grab(t, b.hands[1]); await wait(1200);
+    const t = makers.sword(b.handPos(b.hands[1]).x, b.handPos(b.hands[1]).y); b.grab(t, b.hands[1]); await wait(600);
+    b.wave(); const busyWaves = b.waveT > 0; b.drop(t); removeEnt(t, { quiet: true }); await wait(1200); // a buddy holding a toy doesn't wave
     let tilt = 0, sp = 0;
     for (let k = 0; k < 3; k++) { b.wave(); for (let i = 0; i < 30; i++) { await wait(50); for (const q of b.parts) { const v = q.body.linvel(); sp = Math.max(sp, Math.hypot(v.x, v.y)); } const a = b.p.chest.body.rotation(); tilt = Math.max(tilt, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))); } }
-    return { tiltDeg: Math.round(tilt * 57.3), speed: +sp.toFixed(1), S: +G.S.toFixed(2) };
+    return { tiltDeg: Math.round(tilt * 57.3), speed: +sp.toFixed(1), S: +G.S.toFixed(2), busyWaves };
   });
   console.log(vp.name, 'wave', JSON.stringify(wave));
-  if (wave.tiltDeg > 60 || wave.speed > 10) fail(`${vp.name}: waving tipped the buddy over ${JSON.stringify(wave)}`);
+  if (wave.tiltDeg > 60 || wave.speed > 10 || wave.busyWaves) fail(`${vp.name}: waving tipped the buddy over ${JSON.stringify(wave)}`);
   // the catalog: playground set, rocket, puppy, whoopee cushion, umbrella, hats, furniture, night
   const cat = await page.evaluate(async () => {
     const { G, makers, pos, removeEnt, snapshot, restore } = window.__gp; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -305,6 +306,12 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   await page.screenshot({ path: `${OUT}/${vp.name}-7-catalog.png` });
   const fps = await page.evaluate(() => window.__gp.G.app.ticker.FPS);
   console.log(vp.name, 'fps', Math.round(fps));
+  // the park is saved on this device and comes back after a reload
+  const before = await page.evaluate(() => { dispatchEvent(new Event('pagehide')); return window.__gp.G.ents.filter((e) => e.kind !== 'ground').length; });
+  await page.reload(); await page.waitForSelector('body[data-ready="1"]', { timeout: 20000 }); await page.waitForTimeout(1500);
+  const after = await page.evaluate(() => window.__gp.G.ents.filter((e) => e.kind !== 'ground').length);
+  console.log(vp.name, 'saved', before, 'restored', after);
+  if (Math.abs(after - before) > 2) fail(`${vp.name}: the park did not come back after a reload`);
   if (errs.length) fail(`${vp.name}: page errors ${errs.join(' | ')}`);
   await page.close();
 }

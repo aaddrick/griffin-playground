@@ -110,8 +110,8 @@ export function starter() {
   const roof = makers.roof(hx, gy - 18 * S - 120 * S - 22 * S); place(roof.main);
   const win = makers.window(hx, gy - 18 * S - 75 * S); place(win.main);
   // a doorbell: press the button by the house and the bell on the wall rings
-  const db = makers.button(hx + 92 * S, gy - 12 * S), bell = makers.bell(hx + 56 * S + 27 * S, gy - 18 * S - 85 * S);
-  glueParts(bell.main, wr.main, pos(bell.main.body)); addCord('wire', db.main, bell.main, pos(db.main.body), pos(bell.main.body));
+  const db = makers.button(hx - 112 * S, gy - 12 * S), bell = makers.bell(hx - 56 * S - 27 * S, gy - 18 * S - 85 * S);
+  glueParts(bell.main, wl.main, pos(bell.main.body)); addCord('wire', db.main, bell.main, pos(db.main.body), pos(bell.main.body));
   const b1 = makers.buddy(W * 0.22, gy) as Character;
   // narrow screens: the squirter buddy waits by the pool instead, so home is not crowded
   const b2x = W >= 640 ? W * 0.4 : zones[0].x0 - 110 * S;
@@ -120,7 +120,7 @@ export function starter() {
   b2.grab(sq, b2.hands[1]);
   // narrow screens: no starter pad, it sits under the first buddy and keeps bouncing it
   if (W >= 640) makers.pad(Math.max(70 * S, W * 0.07), gy - 11 * S);
-  makers.ball((W * 0.4 + hx) / 2 - 30 * S, gy - 120 * S);
+  makers.ball(W >= 640 ? (W * 0.4 + hx) / 2 - 70 * S : hx + 100 * S, gy - 120 * S); // never on the doorbell
   const hp = b1.handPos(b1.hands[0]);
   const bl = makers.balloon(hp.x - 50 * S * b1.facing, Math.max(70, hp.y - 140 * S)) as Balloon;
   bl.tie(b1.hands[0].part, hp);
