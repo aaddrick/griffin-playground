@@ -3,11 +3,12 @@ import { ICONS } from './icons';
 import { input } from './input';
 import { G, doUndo, removeEnt, pushUndo, snapshot } from './game';
 import { world, G_BASE } from './physics';
+import { zones } from './zones';
 import { sfx, setSound, soundOn, unlockAudio } from './sfx';
 
 const TABS: { id: string; icon: string; label: string; items: [string, string][] }[] = [
   { id: 'hands', icon: 'tabHands', label: 'Hands', items: [['grab', 'Grab and throw'], ['pin', 'Stick in place'], ['glue', 'Glue together'], ['poof', 'Poof']] },
-  { id: 'friends', icon: 'tabFriends', label: 'Friends', items: [['buddy', 'Buddy'], ['ball', 'Ball'], ['balloon', 'Balloon'], ['cushion', 'Cushion'], ['pad', 'Bouncy pad'], ['duck', 'Rubber duck']] },
+  { id: 'friends', icon: 'tabFriends', label: 'Friends', items: [['buddy', 'Buddy'], ['bean', 'Little round buddy'], ['stretch', 'Tall buddy'], ['robot', 'Robot buddy'], ['ball', 'Ball'], ['balloon', 'Balloon'], ['cushion', 'Cushion'], ['pad', 'Bouncy pad'], ['duck', 'Rubber duck']] },
   { id: 'toys', icon: 'tabToys', label: 'Toys', items: [['squirter', 'Water squirter'], ['sword', 'Foam sword'], ['wand', 'Bubble wand'], ['popper', 'Confetti popper'], ['car', 'Toy car']] },
   { id: 'build', icon: 'tabBuild', label: 'Build', items: [['block', 'Block'], ['plank', 'Plank'], ['wall', 'Wall'], ['floor', 'Floor'], ['roof', 'Roof'], ['window', 'Window'], ['door', 'Door'], ['wheel', 'Wheel'], ['motor', 'Motor wheel'], ['ramp', 'Ramp']] },
   { id: 'world', icon: 'tabWorld', label: 'World', items: [['earth', 'Earth gravity'], ['moon', 'Moon gravity'], ['float', 'Floaty'], ['slow', 'Slow motion'], ['tidy', 'Hold to tidy up']] },
@@ -110,10 +111,29 @@ export function buildCamButtons() {
     stage.appendChild(b); return b;
   };
   camL = mk('camL', 'Look left', -1); camR = mk('camR', 'Look right', 1);
+  // landmark buttons: tap a picture to fly to that part of the park
+  const nav = document.createElement('nav'); nav.id = 'marks'; nav.setAttribute('aria-label', 'Places');
+  const spots: [string, string, () => number][] = [
+    ['lmHome', 'Go home', () => 0],
+    ['lmPool', 'Go to the pool', () => (zones[0].x0 + zones[0].x1) / 2 - G.W / 2],
+    ['lmLava', 'Go to the lava pit', () => (zones[1].x0 + zones[1].x1) / 2 - G.W / 2],
+    ['lmChest', 'Go to the treasure', () => G.WW - G.W],
+  ];
+  for (const [id, label, at] of spots) {
+    const b = document.createElement('button'); b.className = 'mark'; b.dataset.mark = id; b.setAttribute('aria-label', label); b.title = label; b.innerHTML = ICONS[id];
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    b.addEventListener('click', () => { G.follow = null; G.camGoal = Math.max(0, Math.min(G.WW - G.W, at())); sfx.click(); });
+    nav.appendChild(b); marks.push([b, at]);
+  }
+  stage.appendChild(nav);
 }
+const marks: [HTMLButtonElement, () => number][] = [];
 export function updateCamButtons() {
   if (!camL) return;
   camL.classList.toggle('off', G.camX < 4); camR.classList.toggle('off', G.camX > G.WW - G.W - 4);
+  let best: HTMLButtonElement | null = null, bd = Infinity;
+  for (const [b, at] of marks) { const d = Math.abs(Math.max(0, Math.min(G.WW - G.W, at())) - G.camX); if (d < bd) { bd = d; best = b; } }
+  for (const [b] of marks) b.classList.toggle('here', b === best && bd < G.W * 0.5);
 }
 
 export function showGhostHint(x: number, y: number) {

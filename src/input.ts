@@ -1,7 +1,7 @@
 // Pointer input: one finger per thing, several fingers at once. Grabbing pulls
 // the touched point toward the finger with a soft spring, so letting go flings.
 import { world, pos, toM, toLocal, toWorld, V, PPM, RAPIER } from './physics';
-import { G, Part, makers, removeEnt, gluesOf, glueParts, unglue, touching, roomFor, burst, confetti } from './game';
+import { G, Ent, Part, makers, removeEnt, gluesOf, glueParts, unglue, touching, roomFor, burst, confetti } from './game';
 import { Character, Holdable } from './character';
 import { giveTo, Toy, Balloon } from './items';
 import { sfx, unlockAudio } from './sfx';
@@ -18,15 +18,21 @@ const pans = new Map<number, { sx: number; cam: number }>();
 export const activeGrabs = () => [...grabs.values()];
 
 /** NEEDED bodies per spawn kind, for the room check */
-const COST: Record<string, number> = { buddy: 13 };
+const COST: Record<string, number> = { buddy: 13, bean: 13, stretch: 13, robot: 13 };
+const BUDDY_TOOLS = new Set(['buddy', 'bean', 'stretch', 'robot']);
 
 export function partAt(p: V, slop = 14): Part | null {
   let best: Part | null = null;
+  let body: Part | null = null;
   world.intersectionsWithPoint(toM(p), (c) => {
     const q = G.byCol.get(c.handle);
     if (q && q.ent.kind !== 'ground' && q.ent.kind !== 'drop' && q.gfx.visible && (!best || q.ent.layer >= best.ent.layer)) best = q;
+    if (q && q.ent instanceof Character && q.gfx.visible) body = q;
     return true;
   });
+  // a finger on a buddy's body moves the buddy, even where a held toy overlaps it
+  const b0 = best as Part | null;
+  if (b0 && body && (b0.ent as Ent & { holder?: unknown }).holder) return body;
   if (best) return best;
   // forgiving hit test for thin limbs and small toys
   const pr = world.projectPoint(toM(p), true, undefined, undefined, undefined, undefined, (c) => { const q = G.byCol.get(c.handle); return !!q && q.ent.kind !== 'ground' && q.ent.kind !== 'drop' && q.gfx.visible; });
@@ -75,7 +81,7 @@ export function bindInput(el: HTMLElement) {
         const need = COST[tool] ?? 1;
         if (!roomFor(need)) { sfx.full(); input.onFull(); return; }
         const y = Math.min(p.y, G.H - G.FLOOR - 30 * G.S);
-        const e2 = tool === 'buddy' ? makers.buddy(p.x, Math.min(p.y + 65 * G.S, G.H - G.FLOOR)) : makers[tool](p.x, tool === 'pad' ? p.y : Math.max(60, y));
+        const e2 = BUDDY_TOOLS.has(tool) ? makers[tool](p.x, Math.min(p.y + 65 * G.S, G.H - G.FLOOR)) : makers[tool](p.x, tool === 'pad' ? p.y : Math.max(60, y));
         if (e2 instanceof Character) e2.greet();
         if (BUILD_KINDS.has(tool)) place(e2.main);
         sfx.spawn(); burst(p, 6, 'dot');

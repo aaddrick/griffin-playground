@@ -61,3 +61,13 @@ button:disabled { opacity: .35; }
 .stage .cam:active { background: rgba(255, 255, 255, .8); }
 .stage #camL { left: 6px; } .stage #camR { right: 6px; }
 .stage .cam.off { opacity: 0; pointer-events: none; }
+
+/* landmark pictures: fly to home, pool, lava pit or treasure */
+.stage #marks { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 5px; border-radius: 18px; background: rgba(255, 255, 255, .4); z-index: 2; }
+.stage #marks .mark { width: 76px; height: 64px; padding: 8px 14px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .7); touch-action: manipulation; }
+.stage #marks .mark.here { background: #ffc21a; box-shadow: 0 3px 0 #c78f00; }
+@media (max-width: 700px) {
+  .stage .cam { display: none; }
+  .stage #marks { gap: 4px; padding: 4px; }
+  .stage #marks .mark { width: 76px; height: 56px; padding: 6px 16px; }
+}

@@ -1,7 +1,7 @@
 import './style.css';
 import { Application, Container, Graphics, RenderTexture, Sprite } from 'pixi.js';
 import { initPhysics, world, RAPIER, pos, toWorld } from './physics';
-import { G, syncGfx, drawFx, drawBubbles, glues, makers } from './game';
+import { G, syncGfx, drawFx, drawBubbles, glues, makers, snapshot, restore, removeEnt } from './game';
 import { Character, tuneMuscles } from './character';
 import { Balloon, Bubble, Drop } from './items';
 import { stepZones, drawZones, zones } from './zones';
@@ -139,7 +139,7 @@ async function boot() {
   }
 
   // test hook (used by tests/smoke.mjs)
-  (window as unknown as { __gp: unknown }).__gp = { zones, G, world, makers, input, pos, tuneMuscles, RAPIER };
+  (window as unknown as { __gp: unknown }).__gp = { zones, G, world, makers, input, pos, tuneMuscles, RAPIER, snapshot, restore, removeEnt };
   document.body.dataset.ready = '1';
 }
 
