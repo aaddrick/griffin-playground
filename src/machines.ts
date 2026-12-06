@@ -3,7 +3,7 @@
 // wheel). The wire tool joins them; everything joined by wires shares one signal.
 import { Graphics } from 'pixi.js';
 import { RAPIER, world, pos, toM, toWorld, rot, V } from './physics';
-import { G, Ent, Part, Spec, addPart, register, makers, burst, cords, shade } from './game';
+import { G, Ent, Part, Spec, addPart, register, makers, burst, cords, shade, say } from './game';
 import { Character } from './character';
 import { sfx } from './sfx';
 
@@ -17,6 +17,7 @@ const DEFS: Record<string, MDef> = {
   timer: { w: 44, h: 44, density: 1.2, sig: 1, start: true },
   lamp: { w: 34, h: 46, density: 0.9, sig: 2 },
   fan: { w: 48, h: 48, density: 1.3, sig: 2 },
+  bell: { w: 36, h: 36, density: 1, sig: 2 },
 };
 export const MACHINE_KINDS = Object.keys(DEFS);
 
@@ -58,8 +59,9 @@ export class Machine extends Ent {
       this.spin += (this.powered ? 18 : 0) * dt + this.glow * 0;
       if (this.powered) this.blow(dt);
     }
+    if (this.kind === 'bell') { this.glow = Math.max(0, this.glow - dt * 2); if (this.powered && !this.was) { this.glow = 1; sfx.ding(); say(this, this.main, 'Ding dong!'); for (const e of G.ents) if (e instanceof Character && e.free() && Math.abs(e.hipsPos.x - pos(this.main.body).x) < 300 * G.S && Math.random() < 0.5) e.wave(); } }
     if (this.kind === 'lamp') this.glow += ((this.powered ? 1 : 0) - this.glow) * 0.25;
-    if (this.sig === 2 && this.powered !== this.was && this.kind !== 'button') { if (this.powered) sfx.on(); else sfx.off(); }
+    if (this.sig === 2 && this.powered !== this.was && this.kind !== 'bell') { if (this.powered) sfx.on(); else sfx.off(); }
     this.was = this.sig === 1 ? this.on : this.powered;
   }
 
@@ -95,6 +97,7 @@ export class Machine extends Ent {
     else if (this.kind === 'lever' || this.kind === 'battery' || this.kind === 'timer') { this.on = !this.on; this.phase = 0; this.on ? sfx.on() : sfx.off(); }
     else if (this.kind === 'fan') { this.face = -this.face; sfx.click(); }
     else if (this.kind === 'lamp') { sfx.click(); }
+    else if (this.kind === 'bell') { this.glow = 1; sfx.ding(); }
     burst({ x: p.x, y: p.y - 20 * s }, 4, 'star', 0xffc21a, 2);
   }
 
@@ -142,6 +145,14 @@ export class Machine extends Ent {
         if (lit > 0.5) g.rect(-3 * s, -12 * s, 6 * s, 6 * s).fill(0xffffff);
         g.roundRect(-11 * s, 8 * s, 22 * s, 15 * s, 3 * s).fill(0x9aa3b8).stroke({ width: lw, color: ink });
         g.moveTo(-8 * s, 14 * s).lineTo(8 * s, 14 * s).stroke({ width: 3.5 * s, color: ink });
+        break;
+      }
+      case 'bell': {
+        const sw = Math.sin(t * 30) * this.glow * 0.35;
+        g.rotation = sw;
+        g.poly([-14 * s, 10 * s, -10 * s, -8 * s, 0, -15 * s, 10 * s, -8 * s, 14 * s, 10 * s]).fill(0xffc21a).stroke({ width: lw, color: ink, join: 'round' });
+        g.rect(-17 * s, 9 * s, 34 * s, 6 * s).fill(0xe0a000).stroke({ width: 3.5 * s, color: ink });
+        g.circle(0, 17 * s, 4 * s).fill(ink); g.rect(-6 * s, -6 * s, 4 * s, 10 * s).fill({ color: 0xffffff, alpha: 0.6 });
         break;
       }
       case 'fan': {

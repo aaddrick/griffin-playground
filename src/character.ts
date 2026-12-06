@@ -8,6 +8,7 @@ import { G, Ent, Part, Spec, addPart, register, makers, say, burst, confetti, du
 import { sfx } from './sfx';
 
 export const BUDDY_COLORS = [0xff5d8f, 0x3fa9ff, 0x8a5cff, 0x22c3a6, 0xff7a2f, 0x5fcf3a, 0xffcf2a, 0xff6fd8];
+export const HAT_TOOLS: Record<string, string> = { hatTop: 'tophat', hatCrown: 'crown', hatBeanie: 'beanie', hatFlower: 'flower', hatProp: 'propeller', hatBow: 'bow', hatOff: 'none' };
 const ACCS = ['tuft', 'bow', 'antenna', 'cap', 'leaf', 'tophat', 'crown', 'beanie', 'flower', 'propeller', 'none'] as const;
 /** four buddy shapes on the same 13-piece rig */
 export const BUDDY_TYPES = ['buddy', 'bean', 'stretch', 'robot'] as const;
@@ -201,6 +202,8 @@ export class Character extends Ent {
     const want = this.dizzy > 0 ? 0.03 : this.held ? 0.35 : this.act === 'nap' ? 0.25 : this.idle > 14 ? 0.7 : 1;
     if (Math.abs(want - this.muscle) > 0.01 || this.swingT > 0 || this.floatT > 0 || this.waveT > 0) this.setMuscle(this.muscle + (want - this.muscle) * Math.min(1, dt * 3));
 
+    // a wave that starts to tip the buddy stops at once, so the arm relaxes and balance takes over
+    if (this.waveT > 0 && Math.abs(wrapAngle(this.p.chest.body.rotation())) > 0.6) { this.waveT = 0; this.setMuscle(this.muscle); }
     // arm control: raise arms that hold toys (and swing the sword), arms up when floating
     const cr = this.p.chest.body.rotation(), f = this.facing;
     for (const sd of ['L', 'R']) {
@@ -279,7 +282,7 @@ export class Character extends Ent {
       let best: Holdable | null = null, bd = 380 * this.s;
       for (const e of G.ents) {
         const h = e as unknown as Holdable;
-        if (!('holder' in e) || h.holder || !e.alive || !('grip' in e)) continue;
+        if (!(e as unknown as { fetchable?: boolean }).fetchable || h.holder || !e.alive) continue; // toys only
         if (G.ents.some((o) => o instanceof Character && o !== this && (o.wantToy === h || (o.popT > 0 && o.keep.includes(h))))) continue;
         const q = pos(e.main.body), d = Math.abs(q.x - me.x);
         if (d < bd && Math.abs(q.y - me.y) < 140 * this.s && safeX(q.x)) { bd = d; best = h; }
@@ -439,6 +442,15 @@ export class Character extends Ent {
   }
   dropAll() { for (const h of this.hands) if (h.item) this.drop(h.item); }
   cleanup() { this.riding?.unseat(this); this.dropAll(); }
+
+  /** put a different hat on (redraws the head) */
+  setHat(acc: string) {
+    this.acc = acc;
+    const d = this.defs.parts.find((x) => x.role === 'head'), g = this.p.head.gfx.children[0] as Graphics;
+    if (d && g) { g.clear(); this.drawPart(g, d); }
+    say(this, this.p.head, acc === 'none' ? 'Breezy!' : pick(['Ooh!', 'Fancy!', 'Snazzy!', 'Love it!'])); sfx.sparkle(); this.giggleT = 0.6;
+    burst(pos(this.p.head.body), 8, 'star', 0xffc21a, 3);
+  }
 
   /* ---------- drawing ---------- */
   drawPart(g: Graphics, d: PartDef) {

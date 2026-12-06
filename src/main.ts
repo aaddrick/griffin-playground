@@ -6,6 +6,7 @@ import { Character, tuneMuscles } from './character';
 import { Balloon, Bubble, Drop } from './items';
 import { stepZones, drawZones, zones } from './zones';
 import './car';
+import './playground';
 import { stepSignals, drawCords } from './machines';
 import { bindInput, applyGrabs, activeGrabs, input } from './input';
 import { initScene, layoutScene, animateScene, rescue, starter } from './scene';
@@ -28,7 +29,8 @@ async function boot() {
   app.stage.addChild(view, G.ui);
   for (let i = 0; i < 6; i++) { const c = new Container(); G.layers.push(c); park.addChild(c); }
   G.overlay = new Graphics(); G.fxG = new Graphics();
-  G.layers[5].addChild(G.overlay, G.fxG);
+  const nightG = new Graphics();
+  G.layers[5].addChild(nightG, G.overlay, G.fxG);
 
   const resize = () => {
     const r = stage.getBoundingClientRect();
@@ -108,7 +110,7 @@ async function boot() {
     syncGfx();
     const t = G.time;
     for (const e of G.ents) e.draw(t);
-    drawOverlay();
+    drawNight(); drawOverlay();
     drawZones(t); drawFx(); drawBubbles(); animateScene(t);
     moveCamera(); updateCamButtons();
     park.x = -Math.round(G.camX / G.PX); G.ui.x = -Math.round(G.camX / G.PX) * G.PX;
@@ -121,6 +123,16 @@ async function boot() {
     else G.follow = null;
     if (Number.isFinite(G.camGoal)) { G.camX += (G.camGoal - G.camX) * 0.12; if (Math.abs(G.camGoal - G.camX) < 1 && !G.follow) G.camGoal = NaN; }
     G.camX = Math.max(0, Math.min(G.WW - G.W, G.camX));
+  }
+
+  /** night: a deep blue wash with stars, and lit lamps glowing through it */
+  function drawNight() {
+    G.dark += ((G.night ? 1 : 0) - G.dark) * 0.04;
+    const g = nightG; g.clear();
+    if (G.dark < 0.01) return;
+    g.rect(G.camX - 10, 0, G.W + 20, G.H).fill({ color: 0x14183a, alpha: 0.55 * G.dark });
+    for (let i = 0; i < 40; i++) { const x = ((i * 977) % 1000) / 1000 * G.W, y = ((i * 571) % 1000) / 1000 * G.H * 0.5; const tw = 0.5 + 0.5 * Math.sin(G.time * 2 + i); g.rect(G.camX + x, y, 3 * G.S, 3 * G.S).fill({ color: 0xffffff, alpha: G.dark * (0.4 + 0.6 * tw) }); }
+    for (const e of G.ents) { const lit = (e as unknown as { glow?: number }).glow ?? 0; if (e.kind === 'lamp' && lit > 0.05) { const p = pos(e.main.body); g.circle(p.x, p.y - 6 * G.S, 120 * G.S).fill({ color: 0xfff3a0, alpha: 0.12 * lit * G.dark }).circle(p.x, p.y - 6 * G.S, 70 * G.S).fill({ color: 0xfff3a0, alpha: 0.18 * lit * G.dark }); } }
   }
 
   function drawOverlay() {

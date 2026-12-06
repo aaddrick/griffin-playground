@@ -55,6 +55,8 @@ export const G = {
   walls: [] as RAPIER.RigidBody[],
   pointer: { x: -1, y: -1, active: false },
   paused: false, slow: false, gravMode: 0,
+  /** day and night: night is the goal, dark eases toward it */
+  night: false, dark: 0,
   time: 0,
   undo: [] as Batch[],
   maxBodies: 420,

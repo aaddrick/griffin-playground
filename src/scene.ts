@@ -2,7 +2,7 @@
 // for anything that escapes, and the starting scene.
 import { Graphics, Container } from 'pixi.js';
 import { world, makeBody, pos, toM, finite, RAPIER } from './physics';
-import { G, Ent, Part, makers, addCord } from './game';
+import { G, Ent, Part, makers, addCord, glueParts } from './game';
 import { place } from './build';
 import { Character } from './character';
 import { Toy, Balloon } from './items';
@@ -109,6 +109,9 @@ export function starter() {
   const wr = makers.wall(hx + 56 * S, gy - 18 * S - 60 * S); place(wr.main);
   const roof = makers.roof(hx, gy - 18 * S - 120 * S - 22 * S); place(roof.main);
   const win = makers.window(hx, gy - 18 * S - 75 * S); place(win.main);
+  // a doorbell: press the button by the house and the bell on the wall rings
+  const db = makers.button(hx + 92 * S, gy - 12 * S), bell = makers.bell(hx + 56 * S + 27 * S, gy - 18 * S - 85 * S);
+  glueParts(bell.main, wr.main, pos(bell.main.body)); addCord('wire', db.main, bell.main, pos(db.main.body), pos(bell.main.body));
   const b1 = makers.buddy(W * 0.22, gy) as Character;
   // narrow screens: the squirter buddy waits by the pool instead, so home is not crowded
   const b2x = W >= 640 ? W * 0.4 : zones[0].x0 - 110 * S;

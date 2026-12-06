@@ -2,7 +2,7 @@
 // the touched point toward the finger with a soft spring, so letting go flings.
 import { world, pos, toM, toLocal, toWorld, V, PPM, RAPIER } from './physics';
 import { G, Ent, Part, makers, removeEnt, gluesOf, glueParts, unglue, touching, roomFor, burst, confetti, cords, addCord, removeCord, Cord } from './game';
-import { Character, Holdable } from './character';
+import { Character, Holdable, HAT_TOOLS } from './character';
 import { giveTo, Toy, Balloon } from './items';
 import { sfx, unlockAudio } from './sfx';
 import { seatNear } from './car';
@@ -35,7 +35,7 @@ const pans = new Map<number, { sx: number; cam: number }>();
 export const activeGrabs = () => [...grabs.values()];
 
 /** NEEDED bodies per spawn kind, for the room check */
-const COST: Record<string, number> = { buddy: 13, bean: 13, stretch: 13, robot: 13 };
+const COST: Record<string, number> = { buddy: 13, bean: 13, stretch: 13, robot: 13, wagon: 3, swing: 2, seesaw: 2, car: 3 };
 const BUDDY_TOOLS = new Set(['buddy', 'bean', 'stretch', 'robot']);
 
 export function partAt(p: V, slop = 14): Part | null {
@@ -69,12 +69,18 @@ export function bindInput(el: HTMLElement) {
     if (first) { first = false; input.onFirstTouch(); }
     const p = local(e, el); G.pointer = { ...p, active: true };
     try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-    const part = partAt(p), tool = input.tool;
+    let part = partAt(p); const tool = input.tool;
     if (!CORD_TOOLS.has(tool)) input.pick = null;
 
     if (CORD_TOOLS.has(tool)) {
       const pk = input.pick;
       const ok = (q: Part | null) => !!q && (tool !== 'wire' || wireable(q.ent));
+      // machine parts are small: a wire tap near one counts as on it
+      if (tool === 'wire' && !ok(part)) {
+        let best: Part | null = null, bd = 44 * G.S;
+        for (const e of G.ents) if (wireable(e)) { const q = pos(e.main.body), d = Math.hypot(q.x - p.x, q.y - p.y) - e.main.r; if (d < bd) { bd = d; best = e.main; } }
+        if (best) part = best;
+      }
       if (!pk) {
         if (!part) { const c = cordAt(p, 16 * G.S); if (c && c.t === tool) { removeCord(c); sfx.pop(); burst(p, 4, 'dot', 0xffffff, 3); } return; }
         if (!ok(part)) { sfx.click(); return; }
@@ -90,6 +96,12 @@ export function bindInput(el: HTMLElement) {
       const at = tool === 'wire' ? pos(other.body) : p, from = tool === 'wire' ? pos(pk.part.body) : toWorld(pk.part.body, toLocal(pk.part.body, pk.at));
       addCord(tool as Cord['t'], pk.part, other, from, at);
       sfx.glue(); burst(at, 6, 'star', tool === 'wire' ? 0xffc21a : 0xc99a5f, 3);
+      return;
+    }
+    if (HAT_TOOLS[tool]) {
+      // dress up: tap a buddy to put this hat on (tapping with the same hat takes it off)
+      if (part && part.ent instanceof Character) { const c = part.ent; c.setHat(c.acc === HAT_TOOLS[tool] ? 'none' : HAT_TOOLS[tool]); }
+      else if (!part && tool === 'grab') return;
       return;
     }
     if (tool === 'hinge') {
