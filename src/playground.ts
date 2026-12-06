@@ -1,7 +1,7 @@
 // Playground things made of a few parts: swing, see-saw, wagon, rocket and a puppy.
 import { Graphics } from 'pixi.js';
 import { RAPIER, world, pos, toM, toWorld, V } from './physics';
-import { G, Ent, Part, Spec, addPart, register, makers, say, burst, shade } from './game';
+import { G, Ent, Part, Spec, addPart, register, makers, say, burst, shade, gluesOf } from './game';
 import { Character } from './character';
 import { sfx } from './sfx';
 
@@ -111,6 +111,9 @@ export class Rocket extends Ent {
     if (this.chute) {
       const v = b.linvel();
       if (v.y > 1.6) b.setLinvel({ x: v.x * 0.97, y: v.y + (1.6 - v.y) * 0.3 }, true);
+      // anything glued to the rocket rides the parachute down too (a buddy lands softly)
+      const riders = new Set<Ent>(); for (const gl of gluesOf(this.main)) { const o = gl.a === this.main ? gl.b : gl.a; if (o.ent !== this && o.ent.kind !== 'ground') riders.add(o.ent); }
+      for (const e of riders) for (const p of e.parts) { const pv = p.body.linvel(); if (pv.y > 1.6) p.body.setLinvel({ x: pv.x * 0.97, y: pv.y + (1.6 - pv.y) * 0.3 }, true); }
       b.setAngvel(b.angvel() * 0.8 - b.rotation() * 0.2, true);
       if (v.y < 0.2 && Math.abs(v.y) < 0.2 && pos(b).y > G.H - G.FLOOR - 60 * s) this.chute = false;
     }

@@ -26,3 +26,6 @@ from existing games. No network calls, analytics, ads or third-party scripts at 
   (undo keeps them); the hinge tool is a free `glueParts(..., 'hinge')`. Never change bodies inside
   a Rapier query callback (collect, then apply). Waving uses the shoulder motor target, not
   velocity nudges (nudges cartwheeled buddies).
+- First-time help is `src/tutorial.ts` (ghost hand: drag a buddy, give a toy, ring the doorbell;
+  remembered in localStorage). The park auto-saves to localStorage (`gp-save-v1`, local only) and
+  restores when the screen size matches. Playground composites live in `src/playground.ts`.

@@ -2,7 +2,7 @@ import './style.css';
 import { Application, Container, Graphics, RenderTexture, Sprite } from 'pixi.js';
 import { initPhysics, world, RAPIER, pos, toWorld } from './physics';
 import { G, syncGfx, drawFx, drawBubbles, glues, cords, addCord, glueParts, makers, snapshot, restore, removeEnt } from './game';
-import { Character, tuneMuscles } from './character';
+import { tuneMuscles } from './character';
 import { Balloon, Bubble, Drop } from './items';
 import { stepZones, drawZones, zones } from './zones';
 import './car';
@@ -11,7 +11,8 @@ import { stepSignals, drawCords } from './machines';
 import { bindInput, applyGrabs, activeGrabs, input } from './input';
 import { initScene, layoutScene, animateScene, rescue, starter } from './scene';
 import { pixelateIcons } from './icons';
-import { buildUI, tidyAll, showGhostHint, hideGhostHint, buildCamButtons, updateCamButtons } from './ui';
+import { buildUI, tidyAll, buildCamButtons, updateCamButtons } from './ui';
+import { startTutorial, tutorial, tutorialStep } from './tutorial';
 
 async function boot() {
   await initPhysics();
@@ -62,10 +63,20 @@ async function boot() {
   await pixelateIcons();
   buildUI(tidyAll);
   buildCamButtons();
-  starter();
-  const first = G.ents.find((e) => e instanceof Character) as Character | undefined;
-  if (first) { const p = pos(first.p.chest.body); showGhostHint(p.x, p.y); }
-  input.onGrabBuddy = hideGhostHint;
+  resize(); // the shelf is built now, so the park has its real size
+  // the park is saved on this device (never sent anywhere) and comes back next time,
+  // as long as the screen is about the same size; otherwise a fresh starter park
+  const SAVE = 'gp-save-v1';
+  let restored = false;
+  try {
+    const raw = localStorage.getItem(SAVE);
+    if (raw) { const sv = JSON.parse(raw); if (Math.abs(sv.S - G.S) < 0.02 && Math.abs(sv.H - G.H) < 40 && sv.batch?.specs?.length) { restore(sv.batch); restored = true; } }
+  } catch (err) { console.warn('save not restored', err); /* a broken save just means a fresh park */ }
+  if (!restored) starter();
+  const save = () => { try { const keep = G.ents.filter((e) => e.kind !== 'ground' && e.kind !== 'drop' && e.kind !== 'bubble'); localStorage.setItem(SAVE, JSON.stringify({ S: G.S, H: G.H, batch: snapshot(keep) })); } catch { /* storage full or off: fine */ } };
+  setInterval(save, 15000); addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  input.onGrabBuddy = tutorial.grabbed;
+  startTutorial();
 
   const STEP = 1 / 60;
   let acc = 0;
@@ -161,7 +172,7 @@ async function boot() {
   }
 
   // test hook (used by tests/smoke.mjs)
-  (window as unknown as { __gp: unknown }).__gp = { zones, G, world, makers, input, pos, tuneMuscles, RAPIER, snapshot, restore, removeEnt, cords, glues, addCord, glueParts };
+  (window as unknown as { __gp: unknown }).__gp = { zones, G, world, makers, input, pos, tuneMuscles, RAPIER, snapshot, restore, removeEnt, cords, glues, addCord, glueParts, startTutorial, tutorialStep };
   document.body.dataset.ready = '1';
 }
 

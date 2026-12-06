@@ -6,6 +6,7 @@ import { RAPIER, world, pos, toM, toWorld, rot, V } from './physics';
 import { G, Ent, Part, Spec, addPart, register, makers, burst, cords, shade, say } from './game';
 import { Character } from './character';
 import { sfx } from './sfx';
+import { tutorial } from './tutorial';
 
 const ink = 0x2b2330;
 
@@ -23,7 +24,7 @@ export const MACHINE_KINDS = Object.keys(DEFS);
 
 export class Machine extends Ent {
   /** fan: which way it blows (1 right, -1 left, in its own frame) */
-  face = 1; press = 0; pulse = 0; phase = 0; spin = 0; glow = 0; was = false;
+  face = 1; press = 0; pulse = 0; blip = 0; phase = 0; spin = 0; glow = 0; was = false;
   g: Graphics;
   constructor(kind: string, x: number, y: number, sp?: Spec) {
     super(kind);
@@ -43,12 +44,13 @@ export class Machine extends Ent {
       // pressed while something sits on top (a buddy's foot, a ball, a block), or for a moment after a tap
       let down = false; const me = pos(this.main.body);
       world.contactPairsWith(this.main.col, (c2) => {
-        const q = G.byCol.get(c2.handle); if (!q || q.ent === this || q.ent.kind === 'ground' || q.ent.kind === 'drop') return;
+        const q = G.byCol.get(c2.handle); if (!q || q.ent === this || q.ent.kind === 'ground' || q.ent.kind === 'drop' || q.frozen) return; // a wall built beside it does not press it
         const up = rot({ x: 0, y: -1 }, this.main.body.rotation()), qp = pos(q.body);
         if ((qp.x - me.x) * up.x + (qp.y - me.y) * up.y > 4 * G.S) down = true;
       });
-      this.pulse = Math.max(0, this.pulse - dt);
-      this.on = down || this.pulse > 0;
+      this.pulse = Math.max(0, this.pulse - dt); this.blip = Math.max(0, this.blip - dt);
+      // a tap while something already holds it down still rings: the signal blinks off for a moment
+      this.on = (down || this.pulse > 0) && this.blip <= 0;
       this.press += ((this.on ? 1 : 0) - this.press) * 0.4;
       if (this.on && !this.was) sfx.click();
     }
@@ -59,7 +61,7 @@ export class Machine extends Ent {
       this.spin += (this.powered ? 18 : 0) * dt + this.glow * 0;
       if (this.powered) this.blow(dt);
     }
-    if (this.kind === 'bell') { this.glow = Math.max(0, this.glow - dt * 2); if (this.powered && !this.was) { this.glow = 1; sfx.ding(); say(this, this.main, 'Ding dong!'); for (const e of G.ents) if (e instanceof Character && e.free() && Math.abs(e.hipsPos.x - pos(this.main.body).x) < 300 * G.S && Math.random() < 0.5) e.wave(); } }
+    if (this.kind === 'bell') { this.glow = Math.max(0, this.glow - dt * 2); if (this.powered && !this.was) { this.glow = 1; sfx.ding(); tutorial.rang(); say(this, this.main, 'Ding dong!'); for (const e of G.ents) if (e instanceof Character && e.free() && Math.abs(e.hipsPos.x - pos(this.main.body).x) < 300 * G.S && Math.random() < 0.5) e.wave(); } }
     if (this.kind === 'lamp') this.glow += ((this.powered ? 1 : 0) - this.glow) * 0.25;
     if (this.sig === 2 && this.powered !== this.was && this.kind !== 'bell') { if (this.powered) sfx.on(); else sfx.off(); }
     this.was = this.sig === 1 ? this.on : this.powered;
@@ -93,7 +95,7 @@ export class Machine extends Ent {
 
   use() {
     const s = G.S, p = pos(this.main.body);
-    if (this.kind === 'button') { this.pulse = 0.8; }
+    if (this.kind === 'button') { if (this.on) this.blip = 0.12; this.pulse = 0.9; }
     else if (this.kind === 'lever' || this.kind === 'battery' || this.kind === 'timer') { this.on = !this.on; this.phase = 0; this.on ? sfx.on() : sfx.off(); }
     else if (this.kind === 'fan') { this.face = -this.face; sfx.click(); }
     else if (this.kind === 'lamp') { sfx.click(); }

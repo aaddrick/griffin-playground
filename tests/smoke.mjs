@@ -305,6 +305,12 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   await page.screenshot({ path: `${OUT}/${vp.name}-7-catalog.png` });
   const fps = await page.evaluate(() => window.__gp.G.app.ticker.FPS);
   console.log(vp.name, 'fps', Math.round(fps));
+  // the park is saved on this device and comes back after a reload
+  const before = await page.evaluate(() => { dispatchEvent(new Event('pagehide')); return window.__gp.G.ents.filter((e) => e.kind !== 'ground').length; });
+  await page.reload(); await page.waitForSelector('body[data-ready="1"]', { timeout: 20000 }); await page.waitForTimeout(1500);
+  const after = await page.evaluate(() => window.__gp.G.ents.filter((e) => e.kind !== 'ground').length);
+  console.log(vp.name, 'saved', before, 'restored', after);
+  if (Math.abs(after - before) > 2) fail(`${vp.name}: the park did not come back after a reload`);
   if (errs.length) fail(`${vp.name}: page errors ${errs.join(' | ')}`);
   await page.close();
 }
