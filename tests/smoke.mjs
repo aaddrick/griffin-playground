@@ -339,11 +339,23 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     o.lavaHarmless = b.alive && G.ents.filter((e) => e.kind === 'buddy').length === 1;
     removeEnt(b, { quiet: true }); clearLiquid();
     // a tap pours water when tapped on
-    const f = makers.faucet(X, fy - 200 * S); f.main.body.setBodyType(window.__gp.RAPIER.RigidBodyType.Fixed, true); f.use(); await wait(1200); o.faucet = drops.length > 10; f.use();
+    const f = makers.faucet(X, fy - 200 * S); f.use(); await wait(1200); o.faucet = drops.length > 10; f.use(); o.tapStays = Math.abs(pos(f.main.body).y - (fy - 200 * S)) < 2;
+    // wired to a battery, the tap pours by itself
+    clearLiquid(); const bat = makers.battery(X - 120 * S, fy - 30 * S); await wait(300);
+    window.__gp.addCord('wire', bat.main, f.main, pos(bat.main.body), pos(f.main.body)); await wait(1200); o.tapWired = drops.length > 10;
+    removeEnt(bat, { quiet: true }); clearLiquid();
+    // a lifted bucket stays upright; a tap tips it toward the tapped side
+    const ub = makers.bucket(X + 200 * S, fy - 10 * S); await wait(500);
+    ub.main.body.setLinvel({ x: 3, y: -8 }, true); ub.main.body.setAngvel(4, true); await wait(700);
+    o.bucketUpright = Math.abs(ub.main.body.rotation()) < 0.35;
+    await wait(800); const uc = pos(ub.main.body); ub.use({ x: uc.x - 40 * S, y: uc.y }); await wait(600); o.tipsLeft = ub.main.body.rotation() < -0.8;
+    removeEnt(ub, { quiet: true });
     removeEnt(f, { quiet: true });
     // the cap holds, and toys can still be made with lots of liquid about
     for (let i = 0; i < 500; i++) spill('water', 50 + (i % 40) * 14 * S, 60 + Math.floor(i / 40) * 12 * S);
     o.capped = drops.length <= (G.maxBodies < 300 ? 170 : 320); o.drops = drops.length;
+    // full park: pouring lava still works (old drops are reused)
+    for (let i = 0; i < 20; i++) spill('lava', G.W * 0.5, 80); o.pourWhenFull = drops.filter((d) => d.k === 'lava').length >= 15;
     await wait(1500); o.toyRoom = !!makers.ball(G.W * 0.5, 100);
     o.nan = drops.some((d) => !Number.isFinite(d.x));
     for (const bx of [0.3, 0.6]) { const nb = makers.buddy(G.W * bx, fy); nb.brainT = 1e9; } // friends for the checks that follow
