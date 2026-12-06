@@ -36,6 +36,29 @@ const PROPS: Record<string, PropDef> = {
   // a ramp for cars (a building piece: it stays where you put it)
   ramp: { shape: (s) => ({ t: 'poly', pts: [-90 * s, 30 * s, 90 * s, 30 * s, 90 * s, -30 * s] }), density: 1, layer: 1, sound: 'clack', cols: [0xffc21a, 0x6fdc3a, 0x3fa9ff],
     draw: (g, s, c) => { g.poly([-90 * s, 30 * s, 90 * s, 30 * s, 90 * s, -30 * s]).fill(c).stroke({ width: 4.5 * s, color: shade(c, -80), join: 'round' }); for (let i = 1; i < 4; i++) { const x = -90 * s + i * 45 * s; g.moveTo(x, 30 * s).lineTo(x, 30 * s - (i * 45 * s) * (60 / 180)); } g.stroke({ width: 3.5 * s, color: shade(c, -50) }); } },
+  // playground slide: a ladder side and a long slippery slope (a building piece)
+  slide: { shape: (s) => ({ t: 'poly', pts: [-95 * s, -70 * s, -65 * s, -70 * s, 110 * s, 70 * s, -95 * s, 70 * s] }), density: 1, friction: 0.05, layer: 1, sound: 'clack', cols: [0xff5d5d, 0x3fa9ff, 0xffc21a],
+    draw: (g, s, c) => {
+      g.moveTo(-90 * s, 70 * s).lineTo(-90 * s, -70 * s).moveTo(-70 * s, 70 * s).lineTo(-70 * s, -70 * s).stroke({ width: 6 * s, color: 0x9aa3b8 });
+      for (let y = -55; y < 70; y += 22) g.moveTo(-90 * s, y * s).lineTo(-70 * s, y * s).stroke({ width: 4 * s, color: 0x9aa3b8 });
+      g.poly([-70 * s, -76 * s, -60 * s, -76 * s, 112 * s, 62 * s, 112 * s, 72 * s, 98 * s, 72 * s]).fill(c).stroke({ width: 4.5 * s, color: shade(c, -80), join: 'round' });
+      g.moveTo(-62 * s, -66 * s).lineTo(100 * s, 64 * s).stroke({ width: 3.5 * s, color: 0xffffff, alpha: 0.6 });
+      g.rect(-95 * s, -78 * s, 34 * s, 8 * s).fill(shade(c, -30)).stroke({ width: 3.5 * s, color: shade(c, -80) });
+    } },
+  // stairs: drawn as steps, shaped as a slope so feet never catch
+  stairs: { shape: (s) => ({ t: 'poly', pts: [-60 * s, 45 * s, 60 * s, 45 * s, 60 * s, -45 * s] }), density: 1, layer: 1, sound: 'clack',
+    draw: (g, s) => { const n = 4, w = 120 * s / n, h = 90 * s / n; const pts: number[] = [-60 * s, 45 * s]; for (let i = 0; i < n; i++) pts.push(-60 * s + i * w, 45 * s - (i + 1) * h, -60 * s + (i + 1) * w, 45 * s - (i + 1) * h); pts.push(60 * s, 45 * s); g.poly(pts).fill(wood).stroke({ width: 4 * s, color: woodDk, join: 'round' }); } },
+  bed: { shape: (s) => ({ t: 'box', w: 120 * s, h: 34 * s, r: 8 * s }), density: 0.8, restitution: 0.55, friction: 0.9, layer: 1, sound: 'flump', cols: [0x8a5cff, 0x3fa9ff, 0xff8ab0],
+    draw: (g, s, c) => { g.roundRect(-60 * s, -17 * s, 120 * s, 34 * s, 8 * s).fill(wood).stroke({ width: 4 * s, color: woodDk }); g.roundRect(-56 * s, -22 * s, 112 * s, 18 * s, 7 * s).fill(c).stroke({ width: 4 * s, color: shade(c, -70) }); g.roundRect(-54 * s, -28 * s, 30 * s, 12 * s, 5 * s).fill(0xffffff).stroke({ width: 3.5 * s, color: 0x9aa3b8 }); g.rect(-60 * s, -40 * s, 8 * s, 57 * s).fill(woodDk); } },
+  table: { shape: (s) => ({ t: 'box', w: 110 * s, h: 56 * s, r: 4 * s }), density: 0.5, layer: 1, sound: 'clack',
+    draw: (g, s) => { g.rect(-50 * s, -20 * s, 9 * s, 48 * s).fill(woodDk).rect(41 * s, -20 * s, 9 * s, 48 * s).fill(woodDk); g.roundRect(-55 * s, -28 * s, 110 * s, 12 * s, 4 * s).fill(wood).stroke({ width: 4 * s, color: woodDk }); } },
+  chair: { shape: (s) => ({ t: 'box', w: 44 * s, h: 64 * s, r: 4 * s }), density: 0.5, layer: 1, sound: 'clack', cols: [0x6fdc3a, 0xff8a3d, 0x3fa9ff],
+    draw: (g, s, c) => { g.rect(-20 * s, -32 * s, 8 * s, 64 * s).fill(shade(c, -50)); g.rect(14 * s, 0, 7 * s, 32 * s).fill(shade(c, -50)); g.roundRect(-22 * s, -4 * s, 44 * s, 10 * s, 3 * s).fill(c).stroke({ width: 3.5 * s, color: shade(c, -80) }); g.roundRect(-22 * s, -32 * s, 10 * s, 30 * s, 3 * s).fill(c).stroke({ width: 3.5 * s, color: shade(c, -80) }); } },
+  beachball: { shape: (s) => ({ t: 'ball', r: 36 * s }), density: 0.08, restitution: 0.8, friction: 0.5, layer: 2, sound: 'bounce',
+    draw: (g, s) => { const r = 36 * s; const cs = [0xff5d5d, 0xffffff, 0x3fa9ff, 0xffffff, 0xffc21a, 0xffffff]; for (let i = 0; i < 6; i++) { const a0 = (i / 6) * Math.PI * 2, a1 = ((i + 1) / 6) * Math.PI * 2; g.moveTo(0, 0).arc(0, 0, r, a0, a1).lineTo(0, 0).fill(cs[i]); } g.circle(0, 0, r).stroke({ width: 4 * s, color: 0x2b2330 }); g.circle(0, 0, 6 * s).fill(0xffffff).stroke({ width: 3.5 * s, color: 0x2b2330 }); } },
+  // a whoopee cushion: sit on it (or drop anything on it) for a rude noise
+  whoopee: { shape: (s) => ({ t: 'box', w: 58 * s, h: 18 * s, r: 9 * s }), density: 0.4, restitution: 0.2, friction: 1, layer: 1, cols: [0xff5d8f],
+    draw: (g, s, c) => { g.roundRect(-29 * s, -9 * s, 58 * s, 18 * s, 9 * s).fill(c).stroke({ width: 4 * s, color: 0xb8325e }); g.rect(26 * s, -4 * s, 10 * s, 8 * s).fill(c).stroke({ width: 3.5 * s, color: 0xb8325e }); g.rect(-16 * s, -5 * s, 8 * s, 3.5 * s).fill({ color: 0xffffff, alpha: 0.5 }); } },
   // a rubber duck: light, so it floats high in the pool
   duck: { shape: (s) => ({ t: 'box', w: 40 * s, h: 28 * s, r: 12 * s }), density: 0.3, restitution: 0.2, friction: 0.8, layer: 2, sound: 'flump', cols: [0xffd23a],
     draw: (g, s, c) => { g.roundRect(-20 * s, -6 * s, 40 * s, 20 * s, 10 * s).fill(c).stroke({ width: 4 * s, color: 0xc78f00 }); g.circle(8 * s, -12 * s, 10 * s).fill(c).stroke({ width: 4 * s, color: 0xc78f00 }); g.rect(16 * s, -12 * s, 10 * s, 5 * s).fill(0xff8a3d); g.rect(8 * s, -16 * s, 4 * s, 4 * s).fill(0x1f2a44); g.rect(-12 * s, 0, 12 * s, 4 * s).fill(0xffe98a); } },
@@ -52,11 +75,21 @@ export class Prop extends Ent {
   }
   spec(): Spec { const b = super.spec(); b.extra = { col: this.col }; return b; }
   use() {
+    if (this.kind === 'whoopee') { this.cool = 1.2; this.main.squash = 1; sfx.pfft(); say(this, this.main, 'Pbbbt!'); return; }
     if (this.kind !== 'duck') return;
     sfx.squeak(); say(this, this.main, 'Quack!'); this.main.body.applyImpulse({ x: 0, y: -this.main.body.mass() * 4 }, true);
   }
-  hit(_p: Part, force: number) {
+  cool = 0;
+  tick(dt: number) { this.cool -= dt; }
+  hit(_p: Part, force: number, other?: Part) {
     const n = force / Math.max(1, this.main.body.mass() * 22);
+    if (this.kind === 'whoopee' && n > 4 && this.cool <= 0 && other && other.ent.kind !== 'ground') {
+      this.cool = 1.2; this.main.squash = 1; sfx.pfft(); burst(toWorld(this.main.body, { x: 32 * G.S, y: 0 }), 6, 'dot', 0xe8dcc0, 2);
+      const who = other.ent instanceof Character ? other.ent : null;
+      if (who) { say(who, who.p.head, pick(['Pbbbt!', 'Wasn\'t me!', 'Hee hee!', 'Oops!'])); who.giggleT = 1.4; sfx.giggle(who.pitch); }
+      else say(this, this.main, 'Pbbbt!');
+      return;
+    }
     if (n < 10) return;
     this.main.squash = Math.min(0.5, n / 80);
     const snd = PROPS[this.kind].sound;
@@ -233,6 +266,19 @@ const TOYS: Record<string, ToyDef> = {
   wand: { shape: (s) => ({ t: 'box', w: 62 * s, h: 8 * s, r: 4 * s }), grip: (s) => ({ x: -24 * s, y: 0 }), density: 0.4,
     draw: (g, s) => { g.roundRect(-31 * s, -4 * s, 46 * s, 8 * s, 4 * s).fill(0xff5d8f).stroke({ width: 3.5 * s, color: 0xb8325f }); g.circle(23 * s, 0, 10 * s).stroke({ width: 6.4 * s, color: 0xa56bff }); g.circle(23 * s, 0, 7 * s).fill({ color: 0xcfefff, alpha: 0.5 }); },
     use: (t) => { t.bubbleT = 1.2; } },
+  maraca: { shape: (s) => ({ t: 'box', w: 40 * s, h: 18 * s, r: 9 * s }), grip: (s) => ({ x: -14 * s, y: 0 }), density: 0.4,
+    draw: (g, s) => { g.rect(-20 * s, -3 * s, 16 * s, 6 * s).fill(0xc99a5f).stroke({ width: 3.5 * s, color: 0x6b4420 }); g.circle(8 * s, 0, 12 * s).fill(0xff8a3d).stroke({ width: 4 * s, color: 0xb35412 }); g.rect(4 * s, -6 * s, 4 * s, 4 * s).fill(0xffc21a).rect(10 * s, 2 * s, 4 * s, 4 * s).fill(0x6fdc3a); },
+    use: (t, by) => { sfx.shake(); setTimeout(() => sfx.shake(), 110); setTimeout(() => sfx.shake(), 220); burst(toWorld(t.main.body, { x: 10 * G.S, y: -10 * G.S }), 3, 'star', pick(TOY), 2); if (by) { by.giggleT = 0.8; t.main.body.setAngvel(14, true); } } },
+  horn: { shape: (s) => ({ t: 'poly', pts: [-20 * s, -5 * s, -20 * s, 5 * s, 20 * s, 14 * s, 20 * s, -14 * s] }), grip: (s) => ({ x: -16 * s, y: 0 }), density: 0.4,
+    draw: (g, s) => { g.poly([-8 * s, -5 * s, -8 * s, 5 * s, 20 * s, 14 * s, 20 * s, -14 * s]).fill(0xffc21a).stroke({ width: 4 * s, color: 0xa87a00, join: 'round' }); g.circle(-15 * s, 0, 8 * s).fill(0xff4f4f).stroke({ width: 3.5 * s, color: 0xa8282e }); },
+    use: (t) => { sfx.honk(); const tip = toWorld(t.main.body, { x: 24 * G.S, y: 0 }); burst(tip, 4, 'dot', 0xffffff, 3); for (const e of G.ents) if (e instanceof Character && e !== t.holder && Math.hypot(e.hipsPos.x - tip.x, e.hipsPos.y - tip.y) < 220 * G.S) e.surprise(); } },
+  icecream: { shape: (s) => ({ t: 'poly', pts: [-18 * s, -12 * s, -18 * s, 12 * s, 20 * s, 0] }), grip: (s) => ({ x: 8 * s, y: 0 }), density: 0.3,
+    draw: (g, s) => { g.poly([-6 * s, -9 * s, -6 * s, 9 * s, 20 * s, 0]).fill(0xe0a050).stroke({ width: 3.5 * s, color: 0x8a5d2c, join: 'round' }); g.circle(-10 * s, 0, 11 * s).fill(0xffb3c7).stroke({ width: 4 * s, color: 0xd96a8f }); g.rect(-16 * s, -5 * s, 3.5 * s, 3.5 * s).fill(0xff4f4f); },
+    use: (t, by) => { if (by) { say(by, by.p.head, pick(['Yum!', 'Mmm!', 'Cold!', 'Brain freeze!'])); by.giggleT = 1; sfx.giggle(by.pitch); } else sfx.click(); burst(toWorld(t.main.body, { x: -10 * G.S, y: 0 }), 4, 'dot', 0xffb3c7, 2); } },
+  // an umbrella: whoever holds it floats down gently
+  umbrella: { shape: (s) => ({ t: 'box', w: 50 * s, h: 10 * s, r: 4 * s }), grip: (s) => ({ x: -20 * s, y: 0 }), density: 0.3,
+    draw: (g, s) => { g.moveTo(-24 * s, 0).lineTo(22 * s, 0).stroke({ width: 4 * s, color: 0x2b2330 }); g.arc(-26 * s, 4 * s, 4 * s, 0, Math.PI).stroke({ width: 3.5 * s, color: 0x2b2330 }); g.moveTo(22 * s, -26 * s).arc(22 * s, 0, 26 * s, -Math.PI / 2, Math.PI / 2).lineTo(22 * s, -26 * s).fill(0x3fa9ff).stroke({ width: 4 * s, color: 0x1f6fb8 }); g.moveTo(22 * s, -26 * s).quadraticCurveTo(36 * s, 0, 22 * s, 26 * s).stroke({ width: 3.5 * s, color: 0x1f6fb8 }); },
+    use: (t, by) => { t.open = !t.open; sfx.whoosh(); if (by) say(by, by.p.head, t.open ? 'Open!' : 'Shut!'); } },
   popper: { shape: (s) => ({ t: 'poly', pts: [-18 * s, -6 * s, -18 * s, 6 * s, 18 * s, 14 * s, 18 * s, -14 * s] }), grip: (s) => ({ x: -14 * s, y: 0 }), density: 0.5,
     draw: (g, s) => { g.poly([-18 * s, -6 * s, -18 * s, 6 * s, 18 * s, 14 * s, 18 * s, -14 * s]).fill(0xffc21a).stroke({ width: 4 * s, color: 0xc78f00, join: 'round' }); for (const [y, c] of [[-6, 0xff5d8f], [2, 0x3fa9ff], [9, 0x6fdc3a]] as const) g.moveTo(-10 * s, y * s * 0.4).lineTo(16 * s, y * s).stroke({ width: 4.8 * s, color: c }); },
     use: (t) => {
@@ -245,7 +291,7 @@ const TOYS: Record<string, ToyDef> = {
 };
 export class Toy extends Ent implements Holdable {
   holder: Character | null = null; holdJoint: RAPIER.ImpulseJoint | null = null; grip: V;
-  sprayT = 0; bubbleT = 0; acc = 0;
+  sprayT = 0; bubbleT = 0; acc = 0; open = true; fetchable = true;
   constructor(kind: string, x: number, y: number, sp?: Spec) {
     super(kind); this.layer = 4;
     const d = TOYS[kind], s = G.S;
@@ -258,6 +304,11 @@ export class Toy extends Ent implements Holdable {
   tick(dt: number) {
     if (this.holder && !this.holder.alive) this.holder = null;
     const b = this.main.body;
+    // an open umbrella: whoever holds it falls slowly, like a leaf
+    if (this.kind === 'umbrella' && this.open) {
+      const who = this.holder ? this.holder.parts : [this.main];
+      for (const p of who) { const v = p.body.linvel(), max = 2.2; if (v.y > max) p.body.setLinvel({ x: v.x, y: v.y + (max - v.y) * 0.25 }, true); }
+    }
     if (this.sprayT > 0) {
       this.sprayT -= dt; this.acc += dt;
       while (this.acc > 0.035) {

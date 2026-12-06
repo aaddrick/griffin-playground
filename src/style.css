@@ -71,3 +71,6 @@ button:disabled { opacity: .35; }
   .stage #marks { gap: 4px; padding: 4px; }
   .stage #marks .mark { width: 76px; height: 76px; padding: 12px 16px; }
 }
+
+/* tying a rope or spring to the sky: the place buttons step aside */
+body[data-tool=rope] #marks, body[data-tool=spring] #marks, body[data-tool=wire] #marks { display: none; }

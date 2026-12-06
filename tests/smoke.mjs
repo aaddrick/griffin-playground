@@ -100,6 +100,7 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   await page.screenshot({ path: `${OUT}/${vp.name}-4-after.png` });
   // hold to tidy, then undo
   const heldBefore = await page.evaluate(() => window.__gp.G.ents.filter((e) => e.kind === 'buddy' && e.hands.some((h) => h.item)).length);
+  await page.locator('[data-id=tidy]').scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
   const t = await page.locator('[data-id=tidy]').boundingBox();
   await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2); await page.mouse.down(); await page.waitForTimeout(1400); await page.mouse.up();
   const n0 = await page.evaluate(() => window.__gp.G.ents.length);
@@ -125,6 +126,7 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   }
   // clear the park and build a house one piece at a time
   await page.click('[data-tab=world]');
+  await page.locator('[data-id=tidy]').scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
   const t2 = await page.locator('[data-id=tidy]').boundingBox();
   await page.mouse.move(t2.x + t2.width / 2, t2.y + t2.height / 2); await page.mouse.down(); await page.waitForTimeout(1400); await page.mouse.up();
   // build a house one piece at a time: pieces must hold still and glue up
@@ -266,6 +268,39 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   });
   console.log(vp.name, 'wave', JSON.stringify(wave));
   if (wave.tiltDeg > 60 || wave.speed > 10) fail(`${vp.name}: waving tipped the buddy over ${JSON.stringify(wave)}`);
+  // the catalog: playground set, rocket, puppy, whoopee cushion, umbrella, hats, furniture, night
+  const cat = await page.evaluate(async () => {
+    const { G, makers, pos, removeEnt, snapshot, restore } = window.__gp; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    for (const e of [...G.ents]) if (e.kind !== 'ground') removeEnt(e, { quiet: true });
+    G.camX = 0; const S = G.S, fy = G.H - G.FLOOR, o = {}, X = (i) => 150 * S + i * 320 * S;
+    const sw = makers.swing(X(0), fy), ss = makers.seesaw(X(1), fy), sl = makers.slide(X(2), fy - 70 * S);
+    const b = makers.buddy(X(2) - 70 * S, fy - 260 * S); b.brainT = 999;
+    await wait(400); const bx = pos(b.p.hips.body).x;
+    const sa = ss.plank.body.rotation(); ss.use({ x: X(1) - 50 * S, y: 0 }); await wait(600); o.seesaw = Math.abs(ss.plank.body.rotation() - sa) > 0.2;
+    const s0 = pos(sw.seat.body).x; sw.use({ x: 0, y: 0 }); await wait(500); o.swing = Math.abs(pos(sw.seat.body).x - s0) > 15 * S;
+    await wait(1500); o.slide = pos(b.p.hips.body).x - bx > 80 * S;
+    for (const e of [...G.ents]) if (e.kind !== 'ground') removeEnt(e, { quiet: true });
+    const rk = makers.rocket(X(1), fy - 40 * S); await wait(500); const ry = pos(rk.main.body).y; rk.use(); let top = ry;
+    for (let i = 0; i < 15; i++) { await wait(100); top = Math.min(top, pos(rk.main.body).y); }
+    o.rocket = ry - top > 150 * S && rk.chute; await wait(4500); o.rocketLands = pos(rk.main.body).y > fy - 80 * S;
+    const pup = makers.puppy(X(0), fy - 20 * S), bud = makers.bean(X(0) + 260 * S, fy); bud.brainT = 999; const px = pos(pup.main.body).x; await wait(3500);
+    o.puppy = pos(pup.main.body).x - px > 40 * S;
+    const wh = makers.whoopee(X(2), fy - 10 * S); await wait(300); makers.block(X(2), fy - 120 * S); await wait(800); o.whoopee = wh.cool > 0;
+    const um = makers.umbrella(0, 0), ub = makers.buddy(X(3), 120 * S); ub.brainT = 999; await wait(50);
+    um.main.body.setTranslation({ x: ub.handPos(ub.hands[1]).x / 50, y: ub.handPos(ub.hands[1]).y / 50 }, true); ub.grab(um, ub.hands[1]);
+    let vmax = 0; for (let i = 0; i < 10; i++) { await wait(100); vmax = Math.max(vmax, ub.p.hips.body.linvel().y); } o.umbrella = vmax < 6;
+    ub.setHat('crown'); o.hat = ub.acc === 'crown';
+    for (const k of ['maraca', 'horn', 'icecream', 'beachball', 'bed', 'table', 'chair', 'stairs', 'wagon', 'bell']) makers[k](X(0) + Math.random() * X(3), fy - 150 * S);
+    await wait(1200);
+    const keep = G.ents.filter((e) => e.kind !== 'ground'), n = keep.length, bt = snapshot(keep); for (const e of keep) removeEnt(e, { quiet: true });
+    restore(bt); await wait(800); o.undo = G.ents.filter((e) => e.kind !== 'ground').length === n;
+    G.night = true; await wait(1200); o.night = G.dark > 0.5; G.night = false;
+    o.nan = G.ents.some((e) => e.parts.some((q) => !Number.isFinite(pos(q.body).x)));
+    return o;
+  });
+  console.log(vp.name, 'catalog', JSON.stringify(cat));
+  for (const [k, v] of Object.entries(cat)) if (k === 'nan' ? v : !v) fail(`${vp.name}: catalog check ${k}`);
+  await page.screenshot({ path: `${OUT}/${vp.name}-7-catalog.png` });
   const fps = await page.evaluate(() => window.__gp.G.app.ticker.FPS);
   console.log(vp.name, 'fps', Math.round(fps));
   if (errs.length) fail(`${vp.name}: page errors ${errs.join(' | ')}`);
