@@ -312,6 +312,18 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   const after = await page.evaluate(() => window.__gp.G.ents.filter((e) => e.kind !== 'ground').length);
   console.log(vp.name, 'saved', before, 'restored', after);
   if (Math.abs(after - before) > 2) fail(`${vp.name}: the park did not come back after a reload`);
+  // tutorial: if the buddy was flung out of view, the camera glides to a buddy (no dead end)
+  const tut = await page.evaluate(async () => {
+    const { G, pos, removeEnt, startTutorial, tutorialStep, input } = window.__gp; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    G.follow = null; G.camGoal = NaN; G.camX = G.WW - G.W;
+    for (const e of [...G.ents]) if (e.kind === 'buddy' && pos(e.p.chest.body).x > G.camX - 40) removeEnt(e, { quiet: true });
+    startTutorial(true); input.onGrabBuddy(); await wait(2500);
+    const inView = G.ents.some((e) => e.kind === 'buddy' && pos(e.p.chest.body).x > G.camX + 20 && pos(e.p.chest.body).x < G.camX + G.W - 20);
+    const ghost = document.getElementById('ghost').classList.contains('on');
+    return { step: tutorialStep(), inView, ghost, cam: Math.round(G.camX) };
+  });
+  console.log(vp.name, 'tutorial seek', JSON.stringify(tut));
+  if (tut.step !== 1 || !tut.inView || !tut.ghost) fail(`${vp.name}: tutorial did not bring a buddy into view`);
   if (errs.length) fail(`${vp.name}: page errors ${errs.join(' | ')}`);
   await page.close();
 }
