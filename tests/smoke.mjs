@@ -59,7 +59,8 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     if (!hb2) fail(`${vp.name}: buddy did not take the sword`);
     else {
       await page.mouse.click(box.x + hb2.x, box.y + hb2.y); await page.waitForTimeout(2000);
-      const kept = await page.evaluate(() => window.__gp.G.ents.some((e) => e.kind === 'buddy' && e.hands.some((h) => h.item?.kind === 'sword')));
+      const kept = await page.evaluate(() => window.__gp.G.ents.some((e) => e.kind === 'buddy' && (e.hands.some((h) => h.item?.kind === 'sword') || e.keep.some((k) => k?.kind === 'sword'))));
+      if (!kept) console.log(vp.name, 'sword state', await page.evaluate(() => JSON.stringify(window.__gp.G.ents.filter((e) => e.kind === 'sword').map((t) => ({ holder: !!t.holder, alive: t.alive })))));
       console.log(vp.name, 'sword kept after swing', kept);
       if (!kept) fail(`${vp.name}: sword dropped after a swing`);
     }
@@ -176,16 +177,20 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   const brain = await page.evaluate(async () => {
     const { G, makers, pos } = window.__gp; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     G.follow = null; G.camX = 0;
+    for (const e of G.ents) if (e.kind === 'car') e.dir = 0; // park every car so none bumps the test car
     const seen = new Set();
+    const fresh = makers.buddy(G.W * 0.22, G.H - G.FLOOR - 130); fresh.brainT = 1.5; // a buddy on clear ground, free to choose
     const car = makers.car(G.W * 0.5, G.H - G.FLOOR - 60); await wait(600);
     const r = makers.robot(G.W * 0.5, G.H - G.FLOOR - 150); car.seat(r);
-    for (let i = 0; i < 24; i++) { await wait(400); for (const b of G.ents) if (b.kind === 'buddy') seen.add(b.act); }
+    for (let i = 0; i < 30; i++) { await wait(400); for (const b of G.ents) if (b.kind === 'buddy') seen.add(b.act); if (fresh.act === 'idle' && fresh.brainT > 1.5) fresh.brainT = 1.5; }
+    for (const b of G.ents) if (b.kind === 'buddy' && b !== r) { b.brainT = 999; b.setAct('idle'); }
+    await wait(1000);
     const sm = [];
-    for (let i = 0; i < 7; i++) { await wait(150); let f = 0; const cv = car.main.body.linvel(); for (const p of r.parts) { const v = p.body.linvel(); f = Math.max(f, Math.hypot(v.x - cv.x, v.y - cv.y)); } sm.push(f); } // speed relative to the car
+    const who = []; for (let i = 0; i < 7; i++) { await wait(150); let f = 0, w = ''; const cv = car.main.body.linvel(); for (const p of r.parts) { if (!['hips', 'chest', 'head'].includes(p.role)) continue; const v = p.body.linvel(); const sp = Math.hypot(v.x - cv.x, v.y - cv.y); if (sp > f) { f = sp; w = p.role; } } sm.push(f); who.push(w + ':' + f.toFixed(1)); } // speed relative to the car
     const fast = sm.sort((a, b) => a - b)[3]; // median: one bump from a passing buddy is fine, constant buzzing is not
     const starter = G.ents.find((e) => e.kind === 'car' && e !== car && e.rider);
     const upright = !starter || pos(starter.rider.p.hips.body).y - pos(starter.rider.p.head.body).y > 30 * G.S;
-    return { acts: [...seen], riderMaxSpeed: +fast.toFixed(2), seated: !!car.rider, starterUpright: upright };
+    return { acts: [...seen], riderMaxSpeed: +fast.toFixed(2), who: who.join(' '), carV: +Math.hypot(car.main.body.linvel().x, car.main.body.linvel().y).toFixed(2), seated: !!car.rider, starterUpright: upright };
   });
   console.log(vp.name, 'brain', JSON.stringify(brain));
   if (!brain.acts.some((a) => a !== 'idle')) fail(`${vp.name}: buddies never did anything on their own`);

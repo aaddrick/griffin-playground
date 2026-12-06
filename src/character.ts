@@ -270,7 +270,7 @@ export class Character extends Ent {
       for (const e of G.ents) {
         const h = e as unknown as Holdable;
         if (!('holder' in e) || h.holder || !e.alive || !('grip' in e)) continue;
-        if (G.ents.some((o) => o instanceof Character && o !== this && o.wantToy === h)) continue;
+        if (G.ents.some((o) => o instanceof Character && o !== this && (o.wantToy === h || (o.popT > 0 && o.keep.includes(h))))) continue;
         const q = pos(e.main.body), d = Math.abs(q.x - me.x);
         if (d < bd && Math.abs(q.y - me.y) < 140 * this.s && safeX(q.x)) { bd = d; best = h; }
       }
@@ -337,7 +337,7 @@ export class Character extends Ent {
     this.idle = 0;
     if (other && other.ent.kind === 'sword') { this.giggleT = 1.2; this.dizzy = Math.max(this.dizzy, 0.8); this.stars = 2; say(this, this.p.head, 'Boop!'); sfx.giggle(this.pitch); burst(pos(part.body), 6, 'star', 0xffc21a, 3); return; }
     if (other && other.ent.kind === 'drop') return;
-    if (n > 110) { this.popAndReform(); return; }
+    if (n > 110 && !this.riding) { this.popAndReform(); return; }
     if (part.role === 'head' || part.role === 'chest' || part.role === 'hips') {
       if (n > 60) { this.dizzy = 2.6; this.stars = 3; say(this, this.p.head, pick(SAY_OOF)); sfx.oof(this.pitch); burst(pos(part.body), 8, 'star', 0xffc21a, 4); }
       else if (n > 40 && this.dizzy < 0.5) { this.dizzy = 1; this.stars = 1; sfx.oof(this.pitch * 1.2); burst(pos(part.body), 3, 'star', 0xffc21a, 3); }
