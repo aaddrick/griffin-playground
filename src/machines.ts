@@ -46,7 +46,9 @@ export class Machine extends Ent {
       world.contactPairsWith(this.main.col, (c2) => {
         const q = G.byCol.get(c2.handle); if (!q || q.ent === this || q.ent.kind === 'ground' || q.ent.kind === 'drop' || q.frozen) return; // a wall built beside it does not press it
         const up = rot({ x: 0, y: -1 }, this.main.body.rotation()), qp = pos(q.body);
-        if ((qp.x - me.x) * up.x + (qp.y - me.y) * up.y > 4 * G.S) down = true;
+        // on top, not leaning on its side (a tall lamp beside it used to hold it down)
+        const dx = qp.x - me.x, dy = qp.y - me.y, above = dx * up.x + dy * up.y, side = Math.abs(dx * -up.y + dy * up.x);
+        if (above > 4 * G.S && side < 34 * G.S) down = true;
       });
       this.pulse = Math.max(0, this.pulse - dt); this.blip = Math.max(0, this.blip - dt);
       // a tap while something already holds it down still rings: the signal blinks off for a moment
