@@ -180,11 +180,15 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     for (const e of G.ents) if (e.kind === 'car') e.dir = 0; // park every car so none bumps the test car
     const seen = new Set();
     const fresh = makers.buddy(G.W * 0.22, G.H - G.FLOOR - 130); fresh.brainT = 1.5; // a buddy on clear ground, free to choose
-    const car = makers.car(G.W * 0.5, G.H - G.FLOOR - 60); await wait(600);
-    const r = makers.robot(G.W * 0.5, G.H - G.FLOOR - 150); car.seat(r);
     for (let i = 0; i < 30; i++) { await wait(400); for (const b of G.ents) if (b.kind === 'buddy') seen.add(b.act); if (fresh.act === 'idle' && fresh.brainT > 1.5) fresh.brainT = 1.5; }
-    for (const b of G.ents) if (b.kind === 'buddy' && b !== r) { b.brainT = 999; b.setAct('idle'); }
-    await wait(1000);
+    for (const b of G.ents) if (b.kind === 'buddy') { b.brainT = 999; b.setAct('idle'); }
+    // park the test car on a quiet patch: clear anything loose nearby so nothing bumps it
+    const cx = G.W * 0.5;
+    for (const e of [...G.ents]) if (e.kind !== 'ground' && e.kind !== 'house' && e.parts.length && Math.abs(pos(e.parts[0].body).x - cx) < 420 * G.S && !(e.kind === 'car' && e.rider) && !G.ents.some((c) => c.kind === 'car' && c.rider === e)) window.__gp.removeEnt(e);
+    await wait(300);
+    const car = makers.car(cx, G.H - G.FLOOR - 60); await wait(600);
+    const r = makers.robot(cx, G.H - G.FLOOR - 150); car.seat(r); r.brainT = 999;
+    await wait(1500);
     const sm = [];
     const who = []; for (let i = 0; i < 7; i++) { await wait(150); let f = 0, w = ''; const cv = car.main.body.linvel(); for (const p of r.parts) { if (!['hips', 'chest', 'head'].includes(p.role)) continue; const v = p.body.linvel(); const sp = Math.hypot(v.x - cv.x, v.y - cv.y); if (sp > f) { f = sp; w = p.role; } } sm.push(f); who.push(w + ':' + f.toFixed(1)); } // speed relative to the car
     const fast = sm.sort((a, b) => a - b)[3]; // median: one bump from a passing buddy is fine, constant buzzing is not
