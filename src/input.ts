@@ -1,7 +1,7 @@
 // Pointer input: one finger per thing, several fingers at once. Grabbing pulls
 // the touched point toward the finger with a soft spring, so letting go flings.
 import { world, pos, toM, toLocal, toWorld, V, PPM, RAPIER } from './physics';
-import { G, Ent, Part, makers, removeEnt, gluesOf, glueParts, unglue, touching, roomFor, burst, confetti } from './game';
+import { G, Ent, Part, makers, removeEnt, gluesOf, glueParts, unglue, touching, roomFor, burst, confetti, cords, addCord, removeCord, Cord } from './game';
 import { Character, Holdable } from './character';
 import { giveTo, Toy, Balloon } from './items';
 import { sfx, unlockAudio } from './sfx';
@@ -9,7 +9,24 @@ import { seatNear } from './car';
 import { BUILD_KINDS, place, release, groupOf, buildTouches } from './build';
 
 export type Tool = 'grab' | 'pin' | 'glue' | 'poof' | string;
-export const input = { tool: 'grab' as Tool, onFirstTouch: () => {}, onGrabBuddy: () => {}, onFull: () => {} };
+export const input = { tool: 'grab' as Tool, onFirstTouch: () => {}, onGrabBuddy: () => {}, onFull: () => {},
+  /** the first end chosen with the wire, rope or spring tool */
+  pick: null as { part: Part; at: V; tool: string } | null };
+const CORD_TOOLS = new Set(['wire', 'rope', 'spring']);
+/** can this thing take a wire (machines, and motor wheels that then wait for power) */
+const wireable = (e: Ent) => e.sig !== 0;
+/** distance from p to the drawn line of a cord */
+function cordAt(p: V, max: number): Cord | null {
+  let best: Cord | null = null, bd = max;
+  for (const c of cords) {
+    const a = toWorld(c.a.body, c.la), b = toWorld(c.b.body, c.lb);
+    const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1;
+    const f = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L));
+    const d = Math.hypot(a.x + dx * f - p.x, a.y + dy * f - p.y);
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best;
+}
 
 interface Grab { part: Part; local: V; target: V; sx: number; fixed: boolean; off: V; t0: number; start: V; moved: number; group?: { p: Part; off: V }[] }
 const grabs = new Map<number, Grab>();
@@ -53,6 +70,42 @@ export function bindInput(el: HTMLElement) {
     const p = local(e, el); G.pointer = { ...p, active: true };
     try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     const part = partAt(p), tool = input.tool;
+    if (!CORD_TOOLS.has(tool)) input.pick = null;
+
+    if (CORD_TOOLS.has(tool)) {
+      const pk = input.pick;
+      const ok = (q: Part | null) => !!q && (tool !== 'wire' || wireable(q.ent));
+      if (!pk) {
+        if (!part) { const c = cordAt(p, 16 * G.S); if (c && c.t === tool) { removeCord(c); sfx.pop(); burst(p, 4, 'dot', 0xffffff, 3); } return; }
+        if (!ok(part)) { sfx.click(); return; }
+        input.pick = { part, at: p, tool }; sfx.click(); burst(p, 4, 'star', 0xffc21a, 2);
+        return;
+      }
+      input.pick = null;
+      // ropes and springs can hang from the sky: tap empty space for the second end
+      const other = part ?? (tool === 'wire' ? null : G.ground);
+      if (!other || !ok(other) || other.ent === pk.part.ent || !pk.part.ent.alive) { sfx.click(); return; }
+      const same = cords.find((c) => c.t === tool && ((c.a === pk.part && c.b === other) || (c.b === pk.part && c.a === other)));
+      if (same) { removeCord(same); sfx.pop(); return; }
+      const at = tool === 'wire' ? pos(other.body) : p, from = tool === 'wire' ? pos(pk.part.body) : toWorld(pk.part.body, toLocal(pk.part.body, pk.at));
+      addCord(tool as Cord['t'], pk.part, other, from, at);
+      sfx.glue(); burst(at, 6, 'star', tool === 'wire' ? 0xffc21a : 0xc99a5f, 3);
+      return;
+    }
+    if (tool === 'hinge') {
+      if (!part) return;
+      // tapping an existing pivot takes it away
+      const old = gluesOf(part).find((g) => g.free && Math.hypot(toWorld(g.a.body, g.la).x - p.x, toWorld(g.a.body, g.la).y - p.y) < 22 * G.S);
+      if (old) { unglue(old); sfx.pop(); return; }
+      // pivot onto whatever is behind the tap point, or onto the background (a spinner)
+      let other: Part | null = null;
+      world.intersectionsWithPoint(toM(p), (c) => { const q = G.byCol.get(c.handle); if (q && q !== part && q.ent.kind !== 'ground' && q.ent.kind !== 'drop' && !(q.ent === part.ent && q.ent instanceof Character)) other = q; return true; });
+      if (!other) other = touching(part).find((q) => q.ent.kind !== 'drop' && !(q.ent === part.ent)) ?? null;
+      if (!other || (other as Part).ent.kind === 'ground') other = G.ground;
+      glueParts(part, other, p, 'hinge');
+      sfx.glue(); burst(p, 6, 'star', 0xa56bff, 3);
+      return;
+    }
 
     if (tool === 'poof') {
       if (!part) return;

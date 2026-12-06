@@ -1,7 +1,7 @@
 // Toys, building pieces and little effects that are real physics bodies.
 import { Graphics } from 'pixi.js';
 import { RAPIER, world, pos, vel, toM, toWorld, rot, V } from './physics';
-import { G, Ent, Part, Spec, addPart, register, makers, removeEnt, confetti, burst, burstCone, star, shade, roomFor, say } from './game';
+import { G, Ent, Part, Spec, addPart, register, makers, removeEnt, confetti, burst, burstCone, star, shade, roomFor, say, cords } from './game';
 import { Character, Holdable } from './character';
 import { sfx } from './sfx';
 
@@ -72,6 +72,7 @@ export class Wheel extends Ent {
     super(kind);
     const s = G.S, r = 24 * s;
     this.dir = (sp?.extra?.dir as number) ?? 1;
+    if (kind === 'motor') this.sig = 2;
     addPart(this, { x, y, shape: { t: 'ball', r }, density: 1.2, friction: 1.4, restitution: 0.1 }, (g) => {
       g.circle(0, 0, r).fill(0x3b3f4a).circle(0, 0, r * 0.62).fill(kind === 'motor' ? 0xff8a3d : 0xd8dde8);
       for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; g.moveTo(0, 0).lineTo(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55); }
@@ -84,7 +85,10 @@ export class Wheel extends Ent {
     if (this.kind !== 'motor') return;
     // the motor drives itself: works on its own and through any axle it is glued with
     const b = this.main.body; const target = this.dir * 9;
-    if (this.dir !== 0) { const dv = target - b.angvel(); b.applyTorqueImpulse(dv * 0.35 * b.mass() * 0.06 * dt * 60, true); }
+    // with a wire, the motor waits for power (a button, lever, timer or battery)
+    const waiting = !this.powered && cords.some((c) => c.t === 'wire' && (c.a.ent === this || c.b.ent === this));
+    if (waiting) b.setAngvel(b.angvel() * 0.9, true); // switched off: the motor holds still
+    if (this.dir !== 0 && !waiting) { const dv = target - b.angvel(); b.applyTorqueImpulse(dv * 0.35 * b.mass() * 0.06 * dt * 60, true); }
     this.spin += dt;
   }
   use() { if (this.kind !== 'motor') return; this.dir = this.dir === 1 ? -1 : this.dir === -1 ? 0 : 1; sfx.click(); burst(pos(this.main.body), 4, 'star', this.dir === 0 ? 0x9aa3b8 : 0xffc21a, 2); }

@@ -1,4 +1,4 @@
-// The toy shelf: picture-only buttons in five tabs, plus undo, pause and sound.
+// The toy shelf: picture-only buttons in six tabs, plus undo, pause and sound.
 import { ICONS } from './icons';
 import { input } from './input';
 import { G, doUndo, removeEnt, pushUndo, snapshot } from './game';
@@ -7,9 +7,10 @@ import { zones } from './zones';
 import { sfx, setSound, soundOn, unlockAudio } from './sfx';
 
 const TABS: { id: string; icon: string; label: string; items: [string, string][] }[] = [
-  { id: 'hands', icon: 'tabHands', label: 'Hands', items: [['grab', 'Grab and throw'], ['pin', 'Stick in place'], ['glue', 'Glue together'], ['poof', 'Poof']] },
+  { id: 'hands', icon: 'tabHands', label: 'Hands', items: [['grab', 'Grab and throw'], ['pin', 'Stick in place'], ['glue', 'Glue together'], ['hinge', 'Spinny pivot'], ['rope', 'Rope'], ['spring', 'Spring'], ['poof', 'Poof']] },
   { id: 'friends', icon: 'tabFriends', label: 'Friends', items: [['buddy', 'Buddy'], ['bean', 'Little round buddy'], ['stretch', 'Tall buddy'], ['robot', 'Robot buddy'], ['ball', 'Ball'], ['balloon', 'Balloon'], ['cushion', 'Cushion'], ['pad', 'Bouncy pad'], ['duck', 'Rubber duck']] },
   { id: 'toys', icon: 'tabToys', label: 'Toys', items: [['squirter', 'Water squirter'], ['sword', 'Foam sword'], ['wand', 'Bubble wand'], ['popper', 'Confetti popper'], ['car', 'Toy car']] },
+  { id: 'machines', icon: 'tabMachines', label: 'Machines', items: [['wire', 'Wire'], ['battery', 'Battery'], ['button', 'Button'], ['lever', 'Lever'], ['timer', 'Blinker'], ['lamp', 'Lamp'], ['fan', 'Fan'], ['motor', 'Motor wheel']] },
   { id: 'build', icon: 'tabBuild', label: 'Build', items: [['block', 'Block'], ['plank', 'Plank'], ['wall', 'Wall'], ['floor', 'Floor'], ['roof', 'Roof'], ['window', 'Window'], ['door', 'Door'], ['wheel', 'Wheel'], ['motor', 'Motor wheel'], ['ramp', 'Ramp']] },
   { id: 'world', icon: 'tabWorld', label: 'World', items: [['earth', 'Earth gravity'], ['moon', 'Moon gravity'], ['float', 'Floaty'], ['slow', 'Slow motion'], ['tidy', 'Hold to tidy up']] },
 ];

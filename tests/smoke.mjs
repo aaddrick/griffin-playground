@@ -194,12 +194,77 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     const fast = sm.sort((a, b) => a - b)[3]; // median: one bump from a passing buddy is fine, constant buzzing is not
     const starter = G.ents.find((e) => e.kind === 'car' && e !== car && e.rider);
     const upright = !starter || pos(starter.rider.p.hips.body).y - pos(starter.rider.p.head.body).y > 30 * G.S;
-    return { acts: [...seen], riderMaxSpeed: +fast.toFixed(2), who: who.join(' '), carV: +Math.hypot(car.main.body.linvel().x, car.main.body.linvel().y).toFixed(2), seated: !!car.rider, starterUpright: upright };
+    const si = upright ? null : ({ carRot: +starter.main.body.rotation().toFixed(2), x: Math.round(pos(starter.main.body).x), dir: starter.dir, chest: +starter.rider.p.chest.body.rotation().toFixed(2), hipsY: Math.round(pos(starter.rider.p.hips.body).y), headY: Math.round(pos(starter.rider.p.head.body).y) });
+    return { acts: [...seen], riderMaxSpeed: +fast.toFixed(2), who: who.join(' '), carV: +Math.hypot(car.main.body.linvel().x, car.main.body.linvel().y).toFixed(2), seated: !!car.rider, starterUpright: upright, si };
   });
   console.log(vp.name, 'brain', JSON.stringify(brain));
   if (!brain.acts.some((a) => a !== 'idle')) fail(`${vp.name}: buddies never did anything on their own`);
   if (!brain.starterUpright) fail(`${vp.name}: the starter car's rider tipped over`);
   if (!brain.seated || brain.riderMaxSpeed > 2.5) fail(`${vp.name}: parked rider jitters or fell out`);
+  // machines: a wire made with the real tool, signals, fan, button, rope, spring, pivot, and undo
+  const mset = await page.evaluate(async () => {
+    const { G, makers, pos, removeEnt } = window.__gp; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    for (const e of [...G.ents]) if (e.kind !== 'ground') removeEnt(e, { quiet: true });
+    G.camX = 0; G.camGoal = NaN; G.follow = null;
+    const S = G.S, fy = G.H - G.FLOOR;
+    window.__m = { bat: makers.battery(60 * S, fy - 30 * S), lamp: makers.lamp(150 * S, fy - 30 * S) };
+    await wait(800);
+    const p = (e) => { const q = pos(e.main.body); return { x: q.x - G.camX, y: q.y }; };
+    return { a: p(window.__m.bat), b: p(window.__m.lamp) };
+  });
+  await page.click('[data-tab=machines]'); await page.click('[data-id=wire]');
+  await page.mouse.click(box.x + mset.a.x, box.y + mset.a.y); await page.waitForTimeout(150);
+  await page.mouse.click(box.x + mset.b.x, box.y + mset.b.y); await page.waitForTimeout(400);
+  const mach = await page.evaluate(async () => {
+    const { G, makers, pos, cords, glues, addCord, glueParts, snapshot, restore, removeEnt } = window.__gp; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const S = G.S, fy = G.H - G.FLOOR, out = {}; const { bat, lamp } = window.__m;
+    out.wired = cords.length === 1; out.lampLit = lamp.powered;
+    bat.use(); await wait(200); out.lampOff = !lamp.powered; bat.use();
+    const lev = makers.lever(240 * S, fy - 15 * S), mot = makers.motor(330 * S, fy - 30 * S);
+    addCord('wire', lev.main, mot.main, { x: 240 * S, y: fy - 15 * S }, { x: 330 * S, y: fy - 30 * S });
+    await wait(1500); const x0 = pos(mot.main.body).x; await wait(800); out.motorWaits = Math.abs(pos(mot.main.body).x - x0) < 10 * S;
+    lev.use(); await wait(900); out.motorGoes = pos(mot.main.body).x - x0 > 40 * S;
+    removeEnt(mot, { quiet: true }); removeEnt(lev, { quiet: true });
+    const fan = makers.fan(80 * S, fy - 24 * S), fb = makers.battery(40 * S, fy - 25 * S), ball = makers.ball(170 * S, fy - 24 * S); await wait(400);
+    const bx = pos(ball.main.body).x; addCord('wire', fan.main, fb.main, pos(fan.main.body), pos(fb.main.body)); await wait(1200);
+    out.fanBlows = pos(ball.main.body).x - bx > 80 * S;
+    for (const e of [fan, fb, ball]) removeEnt(e, { quiet: true });
+    const btn = makers.button(400 * S, fy - 12 * S), l2 = makers.lamp(470 * S, fy - 30 * S); await wait(400);
+    addCord('wire', btn.main, l2.main, pos(btn.main.body), pos(l2.main.body)); await wait(200);
+    const up = !l2.powered; const blk = makers.block(400 * S, fy - 80 * S); await wait(900); const down = l2.powered;
+    removeEnt(blk, { quiet: true }); await wait(400); out.button = up && down && !l2.powered;
+    const hb = makers.ball(600 * S, 200 * S), an = { x: 600 * S, y: 60 * S };
+    const rc = addCord('rope', hb.main, G.ground, pos(hb.main.body), an); hb.main.body.setLinvel({ x: 6, y: 0 }, true);
+    let maxd = 0; for (let i = 0; i < 10; i++) { await wait(100); const q = pos(hb.main.body); maxd = Math.max(maxd, Math.hypot(q.x - an.x, q.y - an.y)); }
+    out.rope = maxd < rc.len + 6 * S;
+    const sb = makers.block(760 * S, 220 * S), sa = { x: 760 * S, y: 80 * S };
+    addCord('spring', sb.main, G.ground, pos(sb.main.body), sa); await wait(1500);
+    out.spring = pos(sb.main.body).y - sa.y < 400 * S;
+    const pl = makers.plank(900 * S, 300 * S); await wait(50); glueParts(pl.main, G.ground, pos(pl.main.body), 'hinge');
+    makers.ball(960 * S, 150 * S); await wait(1200);
+    out.pivot = Math.abs(pl.main.body.rotation()) > 0.2 && Math.hypot(pos(pl.main.body).x - 900 * S, pos(pl.main.body).y - 300 * S) < 10 * S;
+    const before = [cords.length, glues.length, G.ents.length];
+    const keep = G.ents.filter((e) => e.kind !== 'ground'); const b = snapshot(keep); for (const e of keep) removeEnt(e, { quiet: true });
+    restore(b); await wait(300);
+    out.undo = JSON.stringify(before) === JSON.stringify([cords.length, glues.length, G.ents.length]);
+    out.nan = G.ents.some((e) => e.parts.some((q) => !Number.isFinite(pos(q.body).x)));
+    return out;
+  });
+  console.log(vp.name, 'machines', JSON.stringify(mach));
+  for (const [k, v] of Object.entries(mach)) if (k === 'nan' ? v : !v) fail(`${vp.name}: machines check ${k}`);
+  await page.screenshot({ path: `${OUT}/${vp.name}-6-machines.png` });
+  // a wave says hi without tipping the buddy over (it used to cartwheel them)
+  const wave = await page.evaluate(async () => {
+    const { G, makers, pos, removeEnt } = window.__gp; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    for (const e of [...G.ents]) if (e.kind !== 'ground') removeEnt(e, { quiet: true });
+    const b = makers.buddy(G.W * 0.5, G.H - G.FLOOR); b.brainT = 1e9; await wait(1500);
+    const t = makers.sword(b.handPos(b.hands[1]).x, b.handPos(b.hands[1]).y); b.grab(t, b.hands[1]); await wait(1200);
+    let tilt = 0, sp = 0;
+    for (let k = 0; k < 3; k++) { b.wave(); for (let i = 0; i < 30; i++) { await wait(50); for (const q of b.parts) { const v = q.body.linvel(); sp = Math.max(sp, Math.hypot(v.x, v.y)); } const a = b.p.chest.body.rotation(); tilt = Math.max(tilt, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))); } }
+    return { tiltDeg: Math.round(tilt * 57.3), speed: +sp.toFixed(1), S: +G.S.toFixed(2) };
+  });
+  console.log(vp.name, 'wave', JSON.stringify(wave));
+  if (wave.tiltDeg > 60 || wave.speed > 10) fail(`${vp.name}: waving tipped the buddy over ${JSON.stringify(wave)}`);
   const fps = await page.evaluate(() => window.__gp.G.app.ticker.FPS);
   console.log(vp.name, 'fps', Math.round(fps));
   if (errs.length) fail(`${vp.name}: page errors ${errs.join(' | ')}`);

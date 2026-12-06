@@ -5,12 +5,13 @@ import { Graphics } from 'pixi.js';
 import { G, Ent, Part, Spec, addPart, register, makers, say, burst } from './game';
 import { Character } from './character';
 import { sfx } from './sfx';
+const pick = <T,>(a: readonly T[]) => a[(Math.random() * a.length) | 0];
 
 const CAR_COLS = [0xff5d5d, 0x3fa9ff, 0xffc21a, 0x6fdc3a];
 
 export class Car extends Ent {
   dir = 0; col: number; rider: Character | null = null; seatJoint: RAPIER.ImpulseJoint | null = null; backJoint: RAPIER.ImpulseJoint | null = null;
-  wheels: Part[] = []; hl = new Graphics(); stuckT = 0;
+  wheels: Part[] = []; hl = new Graphics(); stuckT = 0; chkX = 0;
   /** floats a little higher than its weight says, so a car that lands in the pool bobs */
   buoy = 2.6;
   constructor(x: number, y: number, sp?: Spec) {
@@ -57,10 +58,11 @@ export class Car extends Ent {
       b.setAngvel(-Math.sign(a) * 7, true);
     }
     if (this.dir === 0) { this.stuckT = 0; for (const w of this.wheels) w.body.setAngvel(w.body.angvel() * 0.85, true); return; } // parking brake
-    // driving into a wall (like the pool's edge)? after a moment the car does a big hop over it
-    this.stuckT = Math.abs(b.linvel().x) < 0.35 ? this.stuckT + dt : 0;
+    // driving into a wall (like the pool's edge)? if it has not got anywhere for a moment, it does a big hop over
+    const x = pos(b).x;
+    if (this.dir * (x - this.chkX) > 40 * G.S) { this.chkX = x; this.stuckT = 0; } else this.stuckT += dt;
     if (this.stuckT > 1.3) {
-      this.stuckT = 0; sfx.boing(); burst(pos(b), 6, 'star', 0xffc21a, 3);
+      this.stuckT = 0; this.chkX = x; sfx.boing(); burst(pos(b), 6, 'star', 0xffc21a, 3);
       for (const p of this.parts) p.body.setLinvel({ x: this.dir * 3.2 * Math.sqrt(G.S), y: -10.5 * Math.sqrt(G.S) }, true);
       if (this.rider) for (const p of this.rider.parts) p.body.setLinvel({ x: this.dir * 3.2 * Math.sqrt(G.S), y: -10.5 * Math.sqrt(G.S) }, true);
       say(this, this.main, 'Hop!');
@@ -88,6 +90,7 @@ export class Car extends Ent {
 
   use() {
     this.dir = this.dir === 0 ? 1 : this.dir === 1 ? -1 : 0;
+    this.chkX = pos(this.main.body).x; this.stuckT = 0;
     sfx.squeak(); setTimeout(() => sfx.squeak(), 140);
     say(this, this.main, this.dir === 0 ? 'Stop!' : this.dir === 1 ? 'Vroom!' : 'Beep beep!');
     G.follow = this.dir !== 0 ? this : null;
@@ -134,5 +137,7 @@ export function seatNear(c: Character) {
   if (c.riding || c.popT > 0) return false;
   const hp = pos(c.p.hips.body);
   for (const e of G.ents) if (e instanceof Car && !e.rider) { const s = e.seatPos(); if (Math.hypot(s.x - hp.x, s.y - hp.y) < 115 * G.S) { e.seat(c); return true; } }
+  // dropped on a car that already has a driver: the driver says so
+  for (const e of G.ents) if (e instanceof Car && e.rider) { const s = e.seatPos(); if (Math.hypot(s.x - hp.x, s.y - hp.y) < 115 * G.S) { say(e.rider, e.rider.p.head, pick(['Full!', 'My seat!', 'Room for one!'])); sfx.squeak(); break; } }
   return false;
 }

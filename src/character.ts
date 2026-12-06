@@ -54,7 +54,7 @@ export class Character extends Ent {
   riding: { unseat(c: Character): void } | null = null;
   dizzy = 0; wet = 0; giggleT = 0; surpriseT = 0; squashT = 0; idle = 0; popT = 0; floatT = 0; swingT = 0;
   /** the brain: what the buddy is up to on its own */
-  act: 'idle' | 'walk' | 'sit' | 'nap' | 'wave' = 'idle'; actT = 0; brainT = rnd(2, 4); walkTo = 0; stuckT = 0; stepPh = 0;
+  act: 'idle' | 'walk' | 'sit' | 'nap' | 'wave' = 'idle'; actT = 0; brainT = rnd(0.8, 2); walkTo = 0; stuckT = 0; stepPh = 0;
   wantToy: Holdable | null = null; waveT = 0; walkDir = 0; waveSide: 'L' | 'R' = 'R';
   size = 1;
   stars = 0; blink = rnd(2, 5); muscle = 1; s: number; fallenT = 0;
@@ -141,7 +141,7 @@ export class Character extends Ent {
       const jt = this.joints[j.name];
       const target = this.poseTarget(j.name);
       let kk = j.k;
-      if (/^(shoulder|elbow)/.test(j.name)) { const sd = j.name.slice(-1), hand = this.hands[sd === 'L' ? 0 : 1]; if ((hand?.item && this.swingT > 0) || this.floatT > 0 || (this.waveT > 0 && !hand?.item && sd === this.waveSide)) kk = 0; else if (hand?.item) kk = 20; }
+      if (/^(shoulder|elbow)/.test(j.name)) { const sd = j.name.slice(-1), hand = this.hands[sd === 'L' ? 0 : 1]; if ((hand?.item && this.swingT > 0) || this.floatT > 0) kk = 0; else if (hand?.item) kk = 20; else if (this.waving(sd)) kk = j.k * 2; }
       // riding: softer, well-damped legs (they float free as sensors, so stiff motors would buzz)
       const ride = !!this.riding && /^(hip|knee|ankle)/.test(j.name);
       if (ride) kk = j.k * 0.3;
@@ -150,7 +150,12 @@ export class Character extends Ent {
   }
 
   /** joint angles for sitting (on the ground or in a car); 0 is standing straight */
+  /** is this side's arm waving hello */
+  waving(sd: string) { const h = this.hands[sd === 'L' ? 0 : 1]; return this.waveT > 0 && !h?.item && sd === this.waveSide && this.floatT <= 0; }
   poseTarget(name: string) {
+    // waving: the shoulder motor lifts the arm and wiggles it (a motor pushes back on the body
+    // far less than steering the arm directly, which used to send buddies cartwheeling)
+    if (name.startsWith('shoulder') && this.waving(name.slice(-1))) return (name.endsWith('L') ? 1 : -1) * (2.3 + Math.sin(G.time * 9) * 0.3);
     const f = this.facing, seat = !!this.riding, sit = this.act === 'sit';
     if (!seat && !sit) return 0;
     if (name.startsWith('hip')) return -f * (seat ? 1.45 : 1.5);
@@ -203,10 +208,15 @@ export class Character extends Ent {
       let want: number | null = null;
       if (hand.item && this.swingT > 0) { const k = 1 - this.swingT / 0.4; want = -f * (2.8 - 2.5 * Math.sin(k * Math.PI / 2)); }
       if (this.floatT > 0 && !hand.item) want = (sd === 'L' ? 1 : -1) * 2.6;
-      if (this.waveT > 0 && !hand.item && sd === this.waveSide) want = (sd === 'L' ? 1 : -1) * (2.5 + Math.sin(G.time * 14) * 0.45);
+      if (this.waveT > 0 && !hand.item && sd === this.waveSide) want = (sd === 'L' ? 1 : -1) * (2.4 + Math.sin(G.time * 9) * 0.3);
       if (want === null || this.popT > 0 || this.dizzy > 0) continue;
+      // a wave aims at a fixed "up" in the world, gently: following the chest made a loop where
+      // the waving arm turned the chest, which turned the target, and the buddy cartwheeled
+      const waving = this.waveT > 0 && !hand.item && sd === this.waveSide && this.floatT <= 0;
       for (const r of ['uArm' + sd, 'lArm' + sd]) {
-        const b = this.p[r].body, err = wrapAngle(cr + want - b.rotation());
+        const b = this.p[r].body;
+        if (waving) { const err = wrapAngle(want - b.rotation()); b.setAngvel(b.angvel() * 0.6 + Math.max(-6, Math.min(6, err * 5)) * 0.4, true); continue; }
+        const err = wrapAngle(cr + want - b.rotation());
         b.setAngvel(b.angvel() * 0.6 + Math.max(-14, Math.min(14, err * 7)) * 0.4 + this.p.chest.body.angvel() * 0.3, true);
       }
     }
@@ -262,7 +272,7 @@ export class Character extends Ent {
     if (this.act === 'walk') this.walk(dt);
     this.brainT -= dt;
     if (this.brainT > 0 || this.act !== 'idle' || !free) return;
-    this.brainT = rnd(2.5, 5.5);
+    this.brainT = rnd(1.4, 3.4);
     const me = this.hipsPos, freeHand = this.hands.find((h) => !h.item), busy = this.hands.some((h) => h.item);
     // a toy lying nearby? go and get it
     if (freeHand && !busy && Math.random() < 0.55) {
@@ -274,8 +284,11 @@ export class Character extends Ent {
         const q = pos(e.main.body), d = Math.abs(q.x - me.x);
         if (d < bd && Math.abs(q.y - me.y) < 140 * this.s && safeX(q.x)) { bd = d; best = h; }
       }
-      if (best) { this.wantToy = best; this.walkTo = pos(best.main.body).x; this.setAct('walk', 6); return; }
+      if (best) { this.wantToy = best; this.walkTo = pos(best.main.body).x; this.setAct('walk', 6); say(this, this.p.head, pick(['Ooh!', 'A toy!', 'Mine?'])); return; }
     }
+    // a button nearby is too tempting: go and stand on it
+    const btn = G.ents.find((e) => e.kind === 'button' && Math.abs(pos(e.main.body).x - me.x) < 420 * this.s && Math.abs(pos(e.main.body).x - me.x) > 20 * this.s);
+    if (btn && Math.random() < 0.3 && safeX(pos(btn.main.body).x)) { this.walkTo = pos(btn.main.body).x; this.setAct('walk', 6); say(this, this.p.head, pick(['Button!', 'Boop it!'])); return; }
     const friend = G.ents.find((e) => e instanceof Character && e !== this && e.popT <= 0 && Math.abs(e.hipsPos.x - me.x) < 260 * this.s) as Character | undefined;
     const r = Math.random();
     if (friend && r < 0.25) { this.wave(); if (friend.free() && friend.act === 'idle' && Math.random() < 0.6) setTimeout(() => friend.alive && friend.wave(), 500); return; }
@@ -285,8 +298,8 @@ export class Character extends Ent {
       if (safeX(to)) { this.walkTo = to; this.setAct('walk', 5); }
       return;
     }
-    if (r < 0.76) { this.setAct('sit', rnd(5, 9)); this.say2(['Sit!', 'Ahh.', 'Comfy!']); return; }
-    if (r < 0.81) { this.setAct('nap', rnd(7, 11)); say(this, this.p.head, pick(['Nap time!', 'Yawn!', 'Sleepy...'])); return; }
+    if (r < 0.76) { this.setAct('sit', rnd(3, 6)); this.say2(['Sit!', 'Ahh.', 'Comfy!']); return; }
+    if (r < 0.79) { this.setAct('nap', rnd(4, 7)); say(this, this.p.head, pick(['Nap time!', 'Yawn!', 'Sleepy...'])); return; }
   }
   setAct(a: Character['act'], t = 0) {
     if (this.act === 'nap' && a !== 'nap' && !this.held) this.say2(['Up!', 'Good nap!', 'Hup!']);
@@ -337,7 +350,7 @@ export class Character extends Ent {
     this.idle = 0;
     if (other && other.ent.kind === 'sword') { this.giggleT = 1.2; this.dizzy = Math.max(this.dizzy, 0.8); this.stars = 2; say(this, this.p.head, 'Boop!'); sfx.giggle(this.pitch); burst(pos(part.body), 6, 'star', 0xffc21a, 3); return; }
     if (other && other.ent.kind === 'drop') return;
-    if (n > 110 && !this.riding) { this.popAndReform(); return; }
+    if (n > 110 && !this.riding && !this.held) { this.popAndReform(); return; }
     if (part.role === 'head' || part.role === 'chest' || part.role === 'hips') {
       if (n > 60) { this.dizzy = 2.6; this.stars = 3; say(this, this.p.head, pick(SAY_OOF)); sfx.oof(this.pitch); burst(pos(part.body), 8, 'star', 0xffc21a, 4); }
       else if (n > 40 && this.dizzy < 0.5) { this.dizzy = 1; this.stars = 1; sfx.oof(this.pitch * 1.2); burst(pos(part.body), 3, 'star', 0xffc21a, 3); }

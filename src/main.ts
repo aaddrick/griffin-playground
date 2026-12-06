@@ -1,11 +1,12 @@
 import './style.css';
 import { Application, Container, Graphics, RenderTexture, Sprite } from 'pixi.js';
 import { initPhysics, world, RAPIER, pos, toWorld } from './physics';
-import { G, syncGfx, drawFx, drawBubbles, glues, makers, snapshot, restore, removeEnt } from './game';
+import { G, syncGfx, drawFx, drawBubbles, glues, cords, addCord, glueParts, makers, snapshot, restore, removeEnt } from './game';
 import { Character, tuneMuscles } from './character';
 import { Balloon, Bubble, Drop } from './items';
 import { stepZones, drawZones, zones } from './zones';
 import './car';
+import { stepSignals, drawCords } from './machines';
 import { bindInput, applyGrabs, activeGrabs, input } from './input';
 import { initScene, layoutScene, animateScene, rescue, starter } from './scene';
 import { pixelateIcons } from './icons';
@@ -77,6 +78,7 @@ async function boot() {
         G.time += dt;
         applyGrabs(dt);
         stepZones(dt);
+        stepSignals();
         for (const e of [...G.ents]) if (e.alive) e.tick(dt);
         try { world.step(eq, hooks); } catch (err) {
           // the physics engine cannot recover from an internal panic: say oops and start fresh
@@ -124,6 +126,14 @@ async function boot() {
   function drawOverlay() {
     const g = G.overlay; g.clear();
     for (const e of G.ents) if (e instanceof Balloon) e.drawRope(g);
+    drawCords(g, G.time);
+    // the first end picked with the wire, rope or spring tool: a ring and a line to the finger
+    const pk = input.pick;
+    if (pk && pk.part.ent.alive) {
+      const a = pk.tool === 'wire' ? pos(pk.part.body) : pk.at, r = (14 + Math.sin(G.time * 8) * 3) * G.S;
+      g.circle(a.x, a.y, r).stroke({ width: 4 * G.S, color: 0xffc21a });
+      if (G.pointer.active || G.pointer.x >= 0) g.moveTo(a.x, a.y).lineTo(G.pointer.x, G.pointer.y).stroke({ width: 3.5 * G.S, color: 0xffffff, alpha: 0.6 });
+    } else if (pk) input.pick = null;
     for (const gl of glues) {
       if (!gl.j.isValid()) continue;
       const p = toWorld(gl.a.body, gl.la);
@@ -139,7 +149,7 @@ async function boot() {
   }
 
   // test hook (used by tests/smoke.mjs)
-  (window as unknown as { __gp: unknown }).__gp = { zones, G, world, makers, input, pos, tuneMuscles, RAPIER, snapshot, restore, removeEnt };
+  (window as unknown as { __gp: unknown }).__gp = { zones, G, world, makers, input, pos, tuneMuscles, RAPIER, snapshot, restore, removeEnt, cords, glues, addCord, glueParts };
   document.body.dataset.ready = '1';
 }
 

@@ -2,7 +2,7 @@
 // for anything that escapes, and the starting scene.
 import { Graphics, Container } from 'pixi.js';
 import { world, makeBody, pos, toM, finite, RAPIER } from './physics';
-import { G, Ent, Part, makers } from './game';
+import { G, Ent, Part, makers, addCord } from './game';
 import { place } from './build';
 import { Character } from './character';
 import { Toy, Balloon } from './items';
@@ -110,8 +110,10 @@ export function starter() {
   const roof = makers.roof(hx, gy - 18 * S - 120 * S - 22 * S); place(roof.main);
   const win = makers.window(hx, gy - 18 * S - 75 * S); place(win.main);
   const b1 = makers.buddy(W * 0.22, gy) as Character;
-  const b2 = makers.buddy(W * 0.4, gy) as Character;
-  const sq = makers.squirter(W * 0.4, gy - 200 * S) as Toy;
+  // narrow screens: the squirter buddy waits by the pool instead, so home is not crowded
+  const b2x = W >= 640 ? W * 0.4 : zones[0].x0 - 110 * S;
+  const b2 = makers.buddy(b2x, gy) as Character;
+  const sq = makers.squirter(b2x, gy - 200 * S) as Toy;
   b2.grab(sq, b2.hands[1]);
   // narrow screens: no starter pad, it sits under the first buddy and keeps bouncing it
   if (W >= 640) makers.pad(Math.max(70 * S, W * 0.07), gy - 11 * S);
@@ -130,6 +132,12 @@ export function starter() {
   for (let i = 0; i < 2; i++) makers.duck(pool.x0 + (120 + i * 170) * S, pool.top - 30 * S);
   makers.ball((pool.x1 + lava.x0) / 2, gy - 120 * S);
   makers.buddy((pool.x1 + lava.x0) / 2 + 90 * S, gy);
+  // a ready-made machine to discover: step on the button and the lamp lights and the fan blows
+  const mx = (pool.x1 + lava.x0) / 2 + 200 * S;
+  const btn = makers.button(mx, gy - 12 * S), lamp = makers.lamp(mx + 75 * S, gy - 23 * S);
+  const fan = makers.fan(mx + 150 * S, gy - 24 * S, { kind: 'fan', x: 0, y: 0, angle: 0, extra: { face: -1 } });
+  addCord('wire', btn.main, lamp.main, pos(btn.main.body), pos(lamp.main.body));
+  addCord('wire', btn.main, fan.main, pos(btn.main.body), pos(fan.main.body));
   makers.cushion(Math.min(WW - 120 * S, lava.x1 + 200 * S), gy - 30 * S);
   makers.pad(Math.min(WW - 100 * S, lava.x1 + 420 * S), gy - 11 * S);
   makers.chest(WW - 140 * S, gy - 30 * S);
