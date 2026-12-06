@@ -9,7 +9,7 @@ import { sfx } from './sfx';
 const CAR_COLS = [0xff5d5d, 0x3fa9ff, 0xffc21a, 0x6fdc3a];
 
 export class Car extends Ent {
-  dir = 0; col: number; rider: Character | null = null; seatJoint: RAPIER.ImpulseJoint | null = null;
+  dir = 0; col: number; rider: Character | null = null; seatJoint: RAPIER.ImpulseJoint | null = null; backJoint: RAPIER.ImpulseJoint | null = null;
   wheels: Part[] = []; hl = new Graphics(); stuckT = 0;
   /** floats a little higher than its weight says, so a car that lands in the pool bobs */
   buoy = 2.6;
@@ -103,6 +103,11 @@ export class Car extends Ent {
     const rel = c.p.hips.body.rotation() - this.main.body.rotation();
     const jd = RAPIER.JointData.fixed({ x: -22 * G.S / 50, y: -32 * G.S / 50 }, 0, { x: 0, y: 0 }, -rel);
     this.seatJoint = world.createImpulseJoint(jd, this.main.body, c.p.hips.body, true);
+    // hold the back upright too, so the rider sits tall instead of folding over the seat
+    const cy = (c.defs.parts.find((d) => d.role === 'chest')?.y ?? -26) * c.s, a = this.main.body.rotation();
+    const cw = { x: sp.x - Math.sin(a) * cy * -1, y: sp.y + Math.cos(a) * cy };
+    c.p.chest.body.setTranslation(toM(cw), true); c.p.chest.body.setRotation(a, true);
+    this.backJoint = world.createImpulseJoint(RAPIER.JointData.fixed({ x: -22 * G.S / 50, y: (-32 * G.S + cy) / 50 }, 0, { x: 0, y: 0 }, 0), this.main.body, c.p.chest.body, true);
     this.rider = c; c.riding = this;
     c.group = this.group; for (const h of c.hands) if (h.item) h.item.group = this.group;
     for (const p of c.parts) if (/^(thigh|shin|foot)/.test(p.role)) { p.col.setSensor(true); p.body.setAngularDamping(6); p.body.setLinearDamping(3); }
@@ -113,7 +118,8 @@ export class Car extends Ent {
   unseat(c: Character) {
     if (this.rider !== c) return;
     if (this.seatJoint && this.seatJoint.isValid()) world.removeImpulseJoint(this.seatJoint, true);
-    this.seatJoint = null; this.rider = null; c.riding = null;
+    if (this.backJoint && this.backJoint.isValid()) world.removeImpulseJoint(this.backJoint, true);
+    this.seatJoint = null; this.backJoint = null; this.rider = null; c.riding = null;
     c.group = c.id; for (const h of c.hands) if (h.item) h.item.group = c.id;
     for (const p of c.parts) if (/^(thigh|shin|foot)/.test(p.role)) { p.col.setSensor(false); p.body.setAngularDamping(1); p.body.setLinearDamping(0.1); }
     c.setMuscle(c.muscle);

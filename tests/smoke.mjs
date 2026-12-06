@@ -183,10 +183,13 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     const sm = [];
     for (let i = 0; i < 7; i++) { await wait(150); let f = 0; const cv = car.main.body.linvel(); for (const p of r.parts) { const v = p.body.linvel(); f = Math.max(f, Math.hypot(v.x - cv.x, v.y - cv.y)); } sm.push(f); } // speed relative to the car
     const fast = sm.sort((a, b) => a - b)[3]; // median: one bump from a passing buddy is fine, constant buzzing is not
-    return { acts: [...seen], riderMaxSpeed: +fast.toFixed(2), seated: !!car.rider };
+    const starter = G.ents.find((e) => e.kind === 'car' && e !== car && e.rider);
+    const upright = !starter || pos(starter.rider.p.hips.body).y - pos(starter.rider.p.head.body).y > 30 * G.S;
+    return { acts: [...seen], riderMaxSpeed: +fast.toFixed(2), seated: !!car.rider, starterUpright: upright };
   });
   console.log(vp.name, 'brain', JSON.stringify(brain));
   if (!brain.acts.some((a) => a !== 'idle')) fail(`${vp.name}: buddies never did anything on their own`);
+  if (!brain.starterUpright) fail(`${vp.name}: the starter car's rider tipped over`);
   if (!brain.seated || brain.riderMaxSpeed > 2.5) fail(`${vp.name}: parked rider jitters or fell out`);
   const fps = await page.evaluate(() => window.__gp.G.app.ticker.FPS);
   console.log(vp.name, 'fps', Math.round(fps));

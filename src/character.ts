@@ -212,7 +212,16 @@ export class Character extends Ent {
     }
     this.think(dt);
     // riding: limbs move with the car instead of flapping about
-    if (this.riding) { const hv = this.p.hips.body.linvel(); for (const p of this.parts) { if (p === this.p.hips) continue; const v = p.body.linvel(); p.body.setLinvel({ x: v.x + (hv.x - v.x) * 0.25, y: v.y + (hv.y - v.y) * 0.25 }, true); p.body.setAngvel(p.body.angvel() * 0.8, true); } }
+    if (this.riding) {
+      const hv = this.p.hips.body.linvel(), hr = this.p.hips.body.rotation();
+      for (const p of this.parts) {
+        if (p === this.p.hips) continue;
+        const v = p.body.linvel(); p.body.setLinvel({ x: v.x + (hv.x - v.x) * 0.15, y: v.y + (hv.y - v.y) * 0.15 }, true);
+        // sit up straight: chest and head turn back toward the seat's upright
+        if (p === this.p.chest || p === this.p.head) { const err = wrapAngle(hr - p.body.rotation()); p.body.setAngvel(p.body.angvel() * 0.6 + Math.max(-10, Math.min(10, err * 9)) * 0.4, true); }
+        else p.body.setAngvel(p.body.angvel() * 0.85, true);
+      }
+    }
     // walking: swing the legs; sitting: legs out in front
     const legs = (pose: (sd: 'L' | 'R') => [number, number]) => { for (const sd of ['L', 'R'] as const) { const [tw, sw] = pose(sd); for (const [r, want] of [['thigh' + sd, tw], ['shin' + sd, sw]] as const) { const b = this.p[r].body, err = wrapAngle(cr + want - b.rotation()); b.setAngvel(b.angvel() * 0.5 + Math.max(-12, Math.min(12, err * 8)) * 0.5, true); } } };
     if (this.act === 'walk') { this.stepPh += dt * 9; legs((sd) => { const k = Math.sin(this.stepPh + (sd === 'L' ? 0 : Math.PI)) * 0.55; return [-this.walkDir * k, -this.walkDir * Math.max(0, k) * 0.6]; }); }
