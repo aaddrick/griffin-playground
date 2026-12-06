@@ -64,6 +64,7 @@ export const G = {
   liquidN: 0,
   onEntRemoved: (_e: Ent) => {},
   onUndoChange: () => {},
+  onRestoreLiquid: (_l: unknown) => {},
 };
 export const MAX_BODIES = 420;
 
@@ -114,7 +115,7 @@ type Link =
   | { t: 'pin'; p: Ref; frozen: boolean }
   | { t: 'hold'; c: number; hand: number; item: number }
   | { t: 'tie'; balloon: number; target: Ref; local: V };
-export interface Batch { specs: (Spec & { oid: number })[]; links: Link[] }
+export interface Batch { specs: (Spec & { oid: number })[]; links: Link[]; liquid?: number[][] }
 
 const ref = (p: Part): Ref => [p.ent.id, p.role];
 /** remember a set of things and how they are glued, pinned, held and tied */
@@ -144,6 +145,7 @@ export function snapshot(ents: Ent[]): Batch {
   return { specs, links };
 }
 export function restore(batch: Batch) {
+  if (batch.liquid) G.onRestoreLiquid(batch.liquid);
   const made = new Map<number, Ent>();
   // a saved park can never hold more than the body cap (a hand-made save once crashed the physics)
   for (const s of batch.specs) { const m = makers[s.kind]; if (m && roomFor(16)) { made.set(s.oid, m(s.x, s.y, s)); confetti({ x: s.x, y: s.y }, 6); } }
@@ -159,7 +161,7 @@ export function restore(batch: Batch) {
   }
 }
 export function pushUndo(b: Batch) {
-  if (!b.specs.length) return;
+  if (!b.specs.length && !b.liquid?.length) return;
   G.undo.push(b); if (G.undo.length > 20) G.undo.shift();
   G.onUndoChange();
 }

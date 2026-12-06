@@ -27,7 +27,7 @@ const PULL = { water: 0.025, lava: 0.05, stone: 0 };
 export const dropCap = () => (G.maxBodies < 300 ? 170 : 320);
 const radius = () => 5.5 * G.S;
 
-export function initLiquid() { G.layers[4].addChild(art); }
+export function initLiquid() { G.layers[4].addChild(art); G.onRestoreLiquid = loadLiquid; }
 
 /** add one drop of liquid (px, px/s); false when there is no room */
 export function spill(k: LKind, x: number, y: number, vx = 0, vy = 0): boolean {
@@ -48,18 +48,22 @@ export function spill(k: LKind, x: number, y: number, vx = 0, vy = 0): boolean {
 function kill(d: Drop) { if (d.dead) return; d.dead = true; if (d.body.isValid()) world.removeRigidBody(d.body); }
 function sweep() { let j = 0; for (const d of drops) if (!d.dead) drops[j++] = d; drops.length = j; G.liquidN = j; }
 
-/** full: reuse the oldest pebble or puddle drop lying on the open floor (never liquid in a cup) */
+/** full: reuse the oldest drop, so pouring never just stops. Pebbles go first, then puddles on the
+ * open floor, then anything else; liquid in a bucket goes last. */
 function recycle() {
   const floor = G.H - G.FLOOR - radius() * 3;
-  let best: Drop | null = null;
-  for (const d of drops) if (!d.dead && d.y > floor && !inAnyBucket(d.x, d.y) && (!best || (d.k === 'stone' ? 1e6 : 0) + d.age > (best.k === 'stone' ? 1e6 : 0) + best.age)) best = d;
+  const score = (d: Drop) => d.age + (d.k === 'stone' ? 3e6 : 0) + (d.y > floor ? 2e6 : 0) + (inAnyBucket(d.x, d.y) ? 0 : 1e6);
+  let best: Drop | null = null, bs = -1;
+  for (const d of drops) if (!d.dead) { const s = score(d); if (s > bs) { bs = s; best = d; } }
   if (!best) return false;
+  // a little puff where the old drop goes, so it doesn't just blink out
+  burst({ x: best.x, y: best.y }, 1, 'dot', COL[best.k][1], 1);
   kill(best); sweep(); return true;
 }
 
 export function clearLiquid() { for (const d of drops) kill(d); sweep(); pours.clear(); }
 /** the poof tool on a puddle: drops near p go away */
-export function poofLiquid(p: V, rad = 60 * G.S) {
+export function poofLiquid(p: V, rad = 110 * G.S) {
   let n = 0; for (const d of drops) if (Math.hypot(d.x - p.x, d.y - p.y) < rad) { kill(d); n++; }
   if (n) { sweep(); burst(p, 8, 'dot', 0xffffff, 3); sfx.pop(); }
   return n > 0;
@@ -213,8 +217,7 @@ export function loadLiquid(a: unknown) {
     if (!Array.isArray(it)) continue;
     const [k, x, y] = it as number[];
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > G.WW || y < 0 || y > G.H) continue;
-    spill(k === 1 ? 'lava' : k === 2 ? 'stone' : 'water', x, y);
-    if (k === 2) toStone(drops[drops.length - 1]);
+    if (spill(k === 1 ? 'lava' : k === 2 ? 'stone' : 'water', x, y) && k === 2) toStone(drops[drops.length - 1]);
   }
 }
 
@@ -244,14 +247,16 @@ export class Bucket extends Ent {
   }
   /** a point inside the cup (between the walls, above the bottom) */
   holds(p: V) { const l = toLocal(this.main.body, p), s = G.S; return Math.abs(l.x) < this.w / 2 - 6 * s && l.y < 2 * s && l.y > -this.h - 4 * s; }
-  use() { this.tipT = 1.8; this.dir = Math.random() < 0.5 ? -1 : 1; sfx.whoosh(); }
+  /** tap: tip it over toward the side that was tapped, then stand it back up */
+  use(p?: V) { const c = pos(this.main.body); this.tipT = 1.8; this.dir = p && p.x < c.x ? -1 : 1; sfx.whoosh(); }
   tick() {
     const b = this.main.body;
-    if (this.tipT > 0) {
-      this.tipT -= 1 / 60;
-      const want = this.tipT > 0.7 ? this.dir * 2.1 : 0, a = b.rotation(), err = Math.atan2(Math.sin(want - a), Math.cos(want - a));
-      b.setAngvel(b.angvel() * 0.6 + Math.max(-5, Math.min(5, err * 6)) * 0.4, true);
-    }
+    if (b.isFixed()) return;
+    // a bucket stays upright like it hangs from its handle, even while carried, unless it is tipping
+    if (this.tipT > 0) this.tipT -= 1 / 60;
+    const want = this.tipT > 0.7 ? this.dir * 2.1 : 0, a = b.rotation(), err = Math.atan2(Math.sin(want - a), Math.cos(want - a));
+    const k = this.tipT > 0 ? 6 : 4;
+    if (this.tipT > 0 || Math.abs(err) > 0.05) b.setAngvel(b.angvel() * 0.6 + Math.max(-5, Math.min(5, err * k)) * 0.4, true);
   }
   /** dipped in a tub while upright: fill up with whatever is in there */
   scoop(dt: number) {
@@ -275,7 +280,8 @@ export class Faucet extends Ent {
     super('faucet'); this.layer = 2; this.sig = 2;
     this.on = (sp?.extra?.on as boolean) ?? false;
     const s = G.S;
-    addPart(this, { x, y, angle: sp?.angle ?? 0, shape: { t: 'box', w: 56 * s, h: 26 * s, r: 5 * s }, density: 1.3, friction: 0.9 }, (g) => {
+    // a tap stays where it is put (drag it to move it), so it pours straight down
+    addPart(this, { x, y, angle: sp?.angle ?? 0, fixed: true, shape: { t: 'box', w: 56 * s, h: 26 * s, r: 5 * s }, density: 1.3, friction: 0.9 }, (g) => {
       g.roundRect(-28 * s, -13 * s, 56 * s, 26 * s, 6 * s).fill(0xb9c3cf).stroke({ width: 4 * s, color: 0x4f5a6a });
       g.rect(14 * s, 10 * s, 12 * s, 14 * s).fill(0xb9c3cf).stroke({ width: 4 * s, color: 0x4f5a6a });
       g.rect(-22 * s, -7 * s, 22 * s, 5 * s).fill(0xffffff);
