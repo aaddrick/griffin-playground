@@ -1,7 +1,7 @@
 // Toys, building pieces and little effects that are real physics bodies.
 import { Graphics } from 'pixi.js';
 import { RAPIER, world, pos, vel, toM, toWorld, rot, V } from './physics';
-import { G, Ent, Part, Spec, addPart, register, makers, removeEnt, confetti, burst, burstCone, star, shade, roomFor } from './game';
+import { G, Ent, Part, Spec, addPart, register, makers, removeEnt, confetti, burst, burstCone, star, shade, roomFor, say } from './game';
 import { Character, Holdable } from './character';
 import { sfx } from './sfx';
 
@@ -33,6 +33,12 @@ const PROPS: Record<string, PropDef> = {
     draw: (g, s, c) => { const r = 24 * s; g.circle(0, 0, r).fill(c).moveTo(-r, 0).lineTo(r, 0).stroke({ width: 5.6 * s, color: 0xffffff }).moveTo(0, -r).quadraticCurveTo(-r * 0.7, 0, 0, r).stroke({ width: 5.6 * s, color: 0xffffff }); g.circle(-r * 0.35, -r * 0.4, r * 0.24).fill({ color: 0xffffff, alpha: 0.45 }); } },
   cushion: { shape: (s) => ({ t: 'box', w: 70 * s, h: 26 * s, r: 12 * s }), density: 0.4, restitution: 0.3, friction: 1, layer: 1, sound: 'flump', cols: [0xffb3c7, 0xb8e0ff, 0xd5f5b0],
     draw: (g, s, c) => { const w = 70 * s, h = 26 * s; g.roundRect(-w / 2, -h / 2, w, h, 12 * s).fill(c).stroke({ width: 4 * s, color: shade(c, -60) }); g.circle(0, 0, 2.5 * s).fill(shade(c, -60)); } },
+  // a ramp for cars (a building piece: it stays where you put it)
+  ramp: { shape: (s) => ({ t: 'poly', pts: [-90 * s, 30 * s, 90 * s, 30 * s, 90 * s, -30 * s] }), density: 1, layer: 1, sound: 'clack', cols: [0xffc21a, 0x6fdc3a, 0x3fa9ff],
+    draw: (g, s, c) => { g.poly([-90 * s, 30 * s, 90 * s, 30 * s, 90 * s, -30 * s]).fill(c).stroke({ width: 4.5 * s, color: shade(c, -80), join: 'round' }); for (let i = 1; i < 4; i++) { const x = -90 * s + i * 45 * s; g.moveTo(x, 30 * s).lineTo(x, 30 * s - (i * 45 * s) * (60 / 180)); } g.stroke({ width: 3.5 * s, color: shade(c, -50) }); } },
+  // a rubber duck: light, so it floats high in the pool
+  duck: { shape: (s) => ({ t: 'box', w: 40 * s, h: 28 * s, r: 12 * s }), density: 0.3, restitution: 0.2, friction: 0.8, layer: 2, sound: 'flump', cols: [0xffd23a],
+    draw: (g, s, c) => { g.roundRect(-20 * s, -6 * s, 40 * s, 20 * s, 10 * s).fill(c).stroke({ width: 4 * s, color: 0xc78f00 }); g.circle(8 * s, -12 * s, 10 * s).fill(c).stroke({ width: 4 * s, color: 0xc78f00 }); g.rect(16 * s, -12 * s, 10 * s, 5 * s).fill(0xff8a3d); g.rect(8 * s, -16 * s, 4 * s, 4 * s).fill(0x1f2a44); g.rect(-12 * s, 0, 12 * s, 4 * s).fill(0xffe98a); } },
 };
 
 export class Prop extends Ent {
@@ -45,6 +51,10 @@ export class Prop extends Ent {
     addPart(this, { x, y, angle: sp?.angle ?? 0, shape: d.shape(s), density: d.density, friction: d.friction ?? 0.8, restitution: d.restitution ?? 0.05, fixed: !!sp?.extra?.pinned }, (g) => d.draw(g, s, this.col));
   }
   spec(): Spec { const b = super.spec(); b.extra = { col: this.col }; return b; }
+  use() {
+    if (this.kind !== 'duck') return;
+    sfx.squeak(); say(this, this.main, 'Quack!'); this.main.body.applyImpulse({ x: 0, y: -this.main.body.mass() * 4 }, true);
+  }
   hit(_p: Part, force: number) {
     const n = force / Math.max(1, this.main.body.mass() * 22);
     if (n < 10) return;

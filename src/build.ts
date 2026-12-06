@@ -5,7 +5,7 @@ import { RAPIER, pos, toM, V } from './physics';
 import { G, Part, glues, glueParts, gluesOf, burst } from './game';
 import { sfx } from './sfx';
 
-export const BUILD_KINDS = new Set(['block', 'plank', 'wall', 'floor', 'roof', 'window', 'door']);
+export const BUILD_KINDS = new Set(['block', 'plank', 'wall', 'floor', 'roof', 'window', 'door', 'ramp']);
 const FROZEN_KINDS = new Set(['block', 'plank', 'wall', 'floor', 'roof', 'window']);
 
 interface Box { l: number; r: number; t: number; b: number }

@@ -4,10 +4,12 @@ import { initPhysics, world, RAPIER, pos, toWorld } from './physics';
 import { G, syncGfx, drawFx, drawBubbles, glues, makers } from './game';
 import { Character, tuneMuscles } from './character';
 import { Balloon, Bubble, Drop } from './items';
+import { stepZones, drawZones, zones } from './zones';
+import './car';
 import { bindInput, applyGrabs, activeGrabs, input } from './input';
 import { initScene, layoutScene, animateScene, rescue, starter } from './scene';
 import { pixelateIcons } from './icons';
-import { buildUI, tidyAll, showGhostHint, hideGhostHint } from './ui';
+import { buildUI, tidyAll, showGhostHint, hideGhostHint, buildCamButtons, updateCamButtons } from './ui';
 
 async function boot() {
   await initPhysics();
@@ -33,6 +35,8 @@ async function boot() {
     G.W = r.width; G.H = r.height; G.FLOOR = Math.max(40, Math.min(64, r.height * 0.1));
     G.S = Math.max(0.74, Math.min(1.1, Math.min(G.W / 980, G.H / 560)));
     G.maxBodies = G.W * G.H < 450000 ? 260 : 420;
+    G.WW = Math.max(G.WW, Math.round(G.W * 2.6), Math.round(3600 * G.S));
+    G.camX = Math.max(0, Math.min(G.WW - G.W, G.camX));
     rt.resize(Math.ceil(G.W / G.PX), Math.ceil(G.H / G.PX));
     park.scale.set(1 / G.PX); view.scale.set(G.PX);
     layoutScene();
@@ -54,6 +58,7 @@ async function boot() {
   bindInput(stage);
   await pixelateIcons();
   buildUI(tidyAll);
+  buildCamButtons();
   starter();
   const first = G.ents.find((e) => e instanceof Character) as Character | undefined;
   if (first) { const p = pos(first.p.chest.body); showGhostHint(p.x, p.y); }
@@ -71,6 +76,7 @@ async function boot() {
         world.timestep = dt;
         G.time += dt;
         applyGrabs(dt);
+        stepZones(dt);
         for (const e of [...G.ents]) if (e.alive) e.tick(dt);
         try { world.step(eq, hooks); } catch (err) {
           // the physics engine cannot recover from an internal panic: say oops and start fresh
@@ -101,9 +107,19 @@ async function boot() {
     const t = G.time;
     for (const e of G.ents) e.draw(t);
     drawOverlay();
-    drawFx(); drawBubbles(); animateScene(t);
+    drawZones(t); drawFx(); drawBubbles(); animateScene(t);
+    moveCamera(); updateCamButtons();
+    park.x = -Math.round(G.camX / G.PX); G.ui.x = -Math.round(G.camX / G.PX) * G.PX;
     app.renderer.render({ container: park, target: rt, clear: true, clearColor: [0, 0, 0, 0] });
   });
+
+  function moveCamera() {
+    // follow a driving car, or ease toward a goal set by the edge buttons
+    if (G.follow && G.follow.alive) G.camGoal = pos(G.follow.main.body).x - G.W / 2;
+    else G.follow = null;
+    if (Number.isFinite(G.camGoal)) { G.camX += (G.camGoal - G.camX) * 0.12; if (Math.abs(G.camGoal - G.camX) < 1 && !G.follow) G.camGoal = NaN; }
+    G.camX = Math.max(0, Math.min(G.WW - G.W, G.camX));
+  }
 
   function drawOverlay() {
     const g = G.overlay; g.clear();
@@ -123,7 +139,7 @@ async function boot() {
   }
 
   // test hook (used by tests/smoke.mjs)
-  (window as unknown as { __gp: unknown }).__gp = { G, world, makers, input, pos, tuneMuscles, RAPIER };
+  (window as unknown as { __gp: unknown }).__gp = { zones, G, world, makers, input, pos, tuneMuscles, RAPIER };
   document.body.dataset.ready = '1';
 }
 

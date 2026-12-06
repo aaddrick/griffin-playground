@@ -35,6 +35,10 @@ export class Character extends Ent {
   defs: { parts: PartDef[]; joints: JointDef[] };
   hands: Hand[] = [];
   held = 0;
+  /** sooty from the lava pit: grey tint and smoke puffs, washed off by water */
+  soot = 0; sootShown = false;
+  /** the car this buddy sits in, if any */
+  riding: { unseat(c: Character): void } | null = null;
   dizzy = 0; wet = 0; giggleT = 0; surpriseT = 0; squashT = 0; idle = 0; popT = 0; floatT = 0; swingT = 0;
   stars = 0; blink = rnd(2, 5); muscle = 1; s: number; fallenT = 0;
   prevSpeed = new Map<Part, number>();
@@ -148,7 +152,7 @@ export class Character extends Ent {
   tick(dt: number) {
     if (this.popT > 0) { this.popT -= dt; if (this.popT <= 0) this.reform(); return; }
     for (const p of this.parts) { const v = p.body.linvel(); this.prevSpeed.set(p, Math.hypot(v.x, v.y) * 50); }
-    for (const k of ['dizzy', 'wet', 'giggleT', 'surpriseT', 'squashT', 'floatT', 'swingT'] as const) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['dizzy', 'wet', 'giggleT', 'surpriseT', 'squashT', 'floatT', 'swingT', 'soot'] as const) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
     this.blink -= dt; if (this.blink < -0.13) this.blink = rnd(2, 5);
     const chest = this.p.chest.body, moving = Math.hypot(chest.linvel().x, chest.linvel().y) > 0.6;
     this.idle = this.held || moving || this.dizzy > 0 ? 0 : this.idle + dt;
@@ -172,13 +176,21 @@ export class Character extends Ent {
         b.setAngvel(b.angvel() * 0.6 + Math.max(-14, Math.min(14, err * 7)) * 0.4 + this.p.chest.body.angvel() * 0.3, true);
       }
     }
+    const cr0 = () => this.p.hips.body.rotation();
+    // riding in a car: sit with thighs forward and shins down
+    if (this.riding) for (const sd of ['L', 'R']) for (const [r, want] of [['thigh' + sd, -f * 1.45], ['shin' + sd, 0]] as const) {
+      const b = this.p[r].body, err = wrapAngle(cr + want - b.rotation());
+      b.setAngvel(b.angvel() * 0.5 + Math.max(-12, Math.min(12, err * 8)) * 0.5, true);
+    }
+    // ...and sit up straight
+    if (this.riding) for (const r of ['chest', 'head']) { const b = this.p[r].body, err = wrapAngle(cr0() - b.rotation()); b.setAngvel(b.angvel() * 0.5 + Math.max(-12, Math.min(12, err * 8)) * 0.5, true); }
     const g = world.gravity.y;
     // bubble float: cancel gravity and drift up
     if (this.floatT > 0) for (const p of this.parts) { p.body.applyImpulse({ x: 0, y: -p.body.mass() * (g * 1.08 + 0.6) * dt }, true); }
 
     // balance helper: torque toward upright plus a head-up / feet-down couple
     const pinned = this.parts.some((p) => p.pinned);
-    if (!this.held && this.dizzy === 0 && g > 0 && !pinned && this.floatT === 0) {
+    if (!this.held && this.dizzy === 0 && g > 0 && !pinned && this.floatT === 0 && !this.riding) {
       const fallen = pos(this.p.hips.body).y - pos(this.p.head.body).y < 40 * this.s;
       this.fallenT = fallen ? this.fallenT + dt : 0;
       const boost = this.fallenT > 0.8 ? 1.9 : 0.7;
@@ -236,6 +248,7 @@ export class Character extends Ent {
   /** Poof on a buddy (or a huge hit): burst into confetti and pop back whole. */
   popAndReform() {
     if (this.popT > 0) return;
+    this.riding?.unseat(this);
     // toys only leave a hand when a finger pulls them away: remember them and take them back after the pop
     this.keep = this.hands.map((h) => h.item);
     this.dropAll();
@@ -244,7 +257,7 @@ export class Character extends Ent {
     for (const e of G.ents) if (e instanceof Character && e !== this) { const d = e.hipsPos; if (Math.hypot(d.x - c.x, d.y - c.y) < 260) e.surprise(); }
     for (const p of this.parts) { p.body.setEnabled(false); p.gfx.visible = false; }
     this.popT = 0.8;
-    this.reformAt = { x: Math.max(60, Math.min(G.W - 60, c.x)), y: Math.min(G.H - G.FLOOR, c.y + 65 * this.s) };
+    this.reformAt = { x: Math.max(60, Math.min(G.WW - 60, c.x)), y: Math.min(G.H - G.FLOOR, c.y + 65 * this.s) };
   }
   reformAt: V = { x: 0, y: 0 };
   keep: (Holdable | null)[] = [];
@@ -294,7 +307,7 @@ export class Character extends Ent {
     item.holdJoint = null; item.holder = null; item.group = 0; hand.item = null; item.main.body.setGravityScale(1, true); this.setMuscle(this.muscle);
   }
   dropAll() { for (const h of this.hands) if (h.item) this.drop(h.item); }
-  cleanup() { this.dropAll(); }
+  cleanup() { this.riding?.unseat(this); this.dropAll(); }
 
   /* ---------- drawing ---------- */
   drawPart(g: Graphics, d: PartDef) {
@@ -330,6 +343,9 @@ export class Character extends Ent {
     }
   }
   draw(t: number) {
+    const sooty = this.soot > 0;
+    if (sooty !== this.sootShown) { this.sootShown = sooty; for (const p of this.parts) p.gfx.tint = sooty ? 0x6e6a72 : 0xffffff; }
+    if (sooty && Math.random() < 0.05) { const h = pos(this.p.head.body); burst({ x: h.x, y: h.y - 24 * this.s }, 1, 'dot', 0x8a8a8a, 1); }
     const g = this.face, s = this.s, m = this.mood(), f = this.facing, head = this.p.head.body;
     g.clear();
     const ink = 0x1f2a44;
