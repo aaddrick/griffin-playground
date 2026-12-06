@@ -1,6 +1,6 @@
 // A toy car: a chunky body on two wheels. Tap it to go, go backwards, then stop. Drop a buddy
 // on the seat and they ride along (pull them out with a finger). The camera follows a moving car.
-import { RAPIER, world, pos, toM, toWorld, V } from './physics';
+import { RAPIER, world, pos, toM, toWorld, rot, V } from './physics';
 import { Graphics } from 'pixi.js';
 import { G, Ent, Part, Spec, addPart, register, makers, say, burst } from './game';
 import { Character } from './character';
@@ -53,9 +53,14 @@ export class Car extends Ent {
     const slow = Math.hypot(b.linvel().x, b.linvel().y) < 1.5;
     this.upsideT = Math.abs(a) > 1.1 && slow && !b.isFixed() ? this.upsideT + dt : 0;
     if (this.upsideT > 1.2) {
-      this.upsideT = 0; sfx.boing(); burst(pos(b), 5, 'star', 0xffc21a, 3);
-      for (const p of this.parts) p.body.applyImpulse({ x: 0, y: -p.body.mass() * 6 }, true);
-      b.setAngvel(-Math.sign(a) * 7, true);
+      // turn the whole car (and its driver, so the seat joints stay happy) back onto its wheels
+      this.upsideT = 0; sfx.boing(); burst(pos(b), 5, 'star', 0xffc21a, 3); say(this, this.main, 'Hup!');
+      const c = pos(b);
+      for (const p of [...this.parts, ...(this.rider ? this.rider.parts : [])]) {
+        const q = pos(p.body), r = rot({ x: q.x - c.x, y: q.y - c.y }, -a);
+        p.body.setTranslation(toM({ x: c.x + r.x, y: c.y + r.y - 30 * G.S }), true);
+        p.body.setRotation(p.body.rotation() - a, true); p.body.setLinvel({ x: 0, y: -1 }, true); p.body.setAngvel(0, true);
+      }
     }
     if (this.dir === 0) { this.stuckT = 0; for (const w of this.wheels) w.body.setAngvel(w.body.angvel() * 0.85, true); return; } // parking brake
     // driving into a wall (like the pool's edge)? if it has not got anywhere for a moment, it does a big hop over

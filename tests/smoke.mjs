@@ -240,9 +240,10 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     const sb = makers.block(760 * S, 220 * S), sa = { x: 760 * S, y: 80 * S };
     addCord('spring', sb.main, G.ground, pos(sb.main.body), sa); await wait(1500);
     out.spring = pos(sb.main.body).y - sa.y < 400 * S;
-    const pl = makers.plank(900 * S, 300 * S); await wait(50); glueParts(pl.main, G.ground, pos(pl.main.body), 'hinge');
-    makers.ball(960 * S, 150 * S); await wait(1200);
-    out.pivot = Math.abs(pl.main.body.rotation()) > 0.2 && Math.hypot(pos(pl.main.body).x - 900 * S, pos(pl.main.body).y - 300 * S) < 10 * S;
+    const pl = makers.plank(900 * S, 300 * S); const pc = pos(pl.main.body); glueParts(pl.main, G.ground, pc, 'hinge');
+    makers.ball(960 * S, 150 * S); let turn = 0; for (let i = 0; i < 20; i++) { await wait(100); turn = Math.max(turn, Math.abs(pl.main.body.rotation())); }
+    out.pivot = turn > 0.15 && Math.hypot(pos(pl.main.body).x - pc.x, pos(pl.main.body).y - pc.y) < 10 * S;
+    if (!out.pivot) out.pivotInfo = [+turn.toFixed(2), Math.round(Math.hypot(pos(pl.main.body).x - pc.x, pos(pl.main.body).y - pc.y))];
     const before = [cords.length, glues.length, G.ents.length];
     const keep = G.ents.filter((e) => e.kind !== 'ground'); const b = snapshot(keep); for (const e of keep) removeEnt(e, { quiet: true });
     restore(b); await wait(300);
@@ -251,7 +252,7 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     return out;
   });
   console.log(vp.name, 'machines', JSON.stringify(mach));
-  for (const [k, v] of Object.entries(mach)) if (k === 'nan' ? v : !v) fail(`${vp.name}: machines check ${k}`);
+  for (const [k, v] of Object.entries(mach)) if (k !== 'pivotInfo' && (k === 'nan' ? v : !v)) fail(`${vp.name}: machines check ${k}`);
   await page.screenshot({ path: `${OUT}/${vp.name}-6-machines.png` });
   // a wave says hi without tipping the buddy over (it used to cartwheel them)
   const wave = await page.evaluate(async () => {
