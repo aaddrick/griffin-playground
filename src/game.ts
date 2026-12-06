@@ -143,7 +143,8 @@ export function snapshot(ents: Ent[]): Batch {
 }
 export function restore(batch: Batch) {
   const made = new Map<number, Ent>();
-  for (const s of batch.specs) { const m = makers[s.kind]; if (m) { made.set(s.oid, m(s.x, s.y, s)); confetti({ x: s.x, y: s.y }, 6); } }
+  // a saved park can never hold more than the body cap (a hand-made save once crashed the physics)
+  for (const s of batch.specs) { const m = makers[s.kind]; if (m && roomFor(16)) { made.set(s.oid, m(s.x, s.y, s)); confetti({ x: s.x, y: s.y }, 6); } }
   const part = (r: Ref) => (made.get(r[0]) ?? G.ents.find((e) => e.id === r[0] && e.alive))?.parts.find((p) => p.role === r[1]);
   for (const l of batch.links) {
     if (l.t === 'pin') { const p = part(l.p); if (p) { p.body.setBodyType(RAPIER.RigidBodyType.Fixed, true); if (l.frozen) p.frozen = true; else p.pinned = true; } }
@@ -299,6 +300,8 @@ export function drawBubbles() {
     const b = bubbles[i];
     if (--b.life <= 0 || !b.ent.alive) { b.c.destroy({ children: true }); bubbles.splice(i, 1); continue; }
     const p = pos(b.part.body);
+    // a speaker outside the view keeps quiet on screen (a bubble pinned to the edge points at nothing)
+    b.c.visible = p.x > G.camX - 10 && p.x < G.camX + G.W + 10;
     b.c.position.set(Math.max(G.camX + 60, Math.min(G.camX + G.W - 60, p.x)), Math.max(26, p.y - b.part.r - 40));
     b.c.alpha = Math.min(1, b.life / 15);
   }

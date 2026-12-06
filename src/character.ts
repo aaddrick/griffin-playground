@@ -218,7 +218,7 @@ export class Character extends Ent {
       const waving = this.waveT > 0 && !hand.item && sd === this.waveSide && this.floatT <= 0;
       for (const r of ['uArm' + sd, 'lArm' + sd]) {
         const b = this.p[r].body;
-        if (waving) { const err = wrapAngle(want - b.rotation()); b.setAngvel(b.angvel() * 0.6 + Math.max(-6, Math.min(6, err * 5)) * 0.4, true); continue; }
+        if (waving) continue; // the shoulder motor alone lifts a waving arm: a push from outside could tip the buddy
         const err = wrapAngle(cr + want - b.rotation());
         b.setAngvel(b.angvel() * 0.6 + Math.max(-14, Math.min(14, err * 7)) * 0.4 + this.p.chest.body.angvel() * 0.3, true);
       }

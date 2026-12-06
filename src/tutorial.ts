@@ -9,7 +9,7 @@ import { ICONS } from './icons';
 const KEY = 'gp-tutorial-done';
 type Step = { anim: 'drag' | 'tap'; where: () => { x: number; y: number } | null; done: () => boolean };
 let step = -1, flags = { grabbed: false, gave: false, rang: false };
-let ghost: HTMLElement, stage: HTMLElement, timer = 0;
+let ghost: HTMLElement, stage: HTMLElement, timer = 0, lastSeek = -1e9;
 
 /** events from the game: things the child did */
 export const tutorial = {
@@ -28,10 +28,22 @@ function onScreen(e: Ent | null | undefined, part?: { body: import('./physics').
   return { x: r.left + x, y: r.top + p.y };
 }
 const buddy = () => { let best: Character | null = null, bd = Infinity; for (const e of G.ents) if (e instanceof Character && !e.riding && e.popT <= 0) { const x = pos(e.p.chest.body).x - G.camX; if (x > 30 && x < G.W - 30) { const d = Math.abs(x - G.W * 0.35); if (d < bd) { bd = d; best = e; } } } return best as Character | null; };
+/** no buddy in view: glide the camera to the nearest one (never point at a button that does nothing) */
+function seekBuddy() {
+  let best: Character | null = null, bd = Infinity; const mid = G.camX + G.W / 2;
+  for (const e of G.ents) if (e instanceof Character && e.alive && !e.riding && e.popT <= 0 && !e.held) { const d = Math.abs(pos(e.p.chest.body).x - mid); if (d < bd) { bd = d; best = e; } }
+  if (best && !G.follow) glideTo(pos(best.p.chest.body).x);
+  return null;
+}
+function glideTo(x: number) {
+  // at most every 4 s, so it never fights a child who is dragging the park around
+  const now = performance.now(); if (now - lastSeek < 4000) return; lastSeek = now;
+  G.camGoal = Math.max(0, Math.min(G.WW - G.W, x - G.W * 0.4)); }
+const toBuddy = () => { const b = buddy(); return b ? onScreen(b, b.p.chest) : seekBuddy(); };
 const TOYS = ['squirter', 'sword', 'wand', 'popper', 'maraca', 'horn', 'icecream', 'umbrella'];
 
 const STEPS: Step[] = [
-  { anim: 'drag', where: () => { const b = buddy(); return b ? onScreen(b, b.p.chest) : center('[data-mark=lmHome]'); }, done: () => flags.grabbed },
+  { anim: 'drag', where: toBuddy, done: () => flags.grabbed },
   {
     anim: 'tap',
     where: () => {
@@ -39,7 +51,7 @@ const STEPS: Step[] = [
       if (toysTab?.getAttribute('aria-selected') !== 'true') return center('[data-tab=toys]');
       const pressed = document.querySelector<HTMLElement>('#tray [aria-pressed=true]')?.dataset.id;
       if (!pressed || !TOYS.includes(pressed)) return center('[data-id=squirter]');
-      const b = buddy(); return b ? onScreen(b, b.p.chest) : center('[data-mark=lmHome]');
+      return toBuddy();
     },
     done: () => flags.gave,
   },
@@ -52,7 +64,7 @@ const STEPS: Step[] = [
       // the hand tool presses buttons: point at it first if another tool is picked
       const tool = document.body.dataset.tool;
       if (tool && tool !== 'grab') return document.querySelector('[data-tab=hands]')?.getAttribute('aria-selected') === 'true' ? center('[data-id=grab]') : center('[data-tab=hands]');
-      return onScreen(btn) ?? center('[data-mark=lmHome]');
+      const at = onScreen(btn); if (!at && !G.follow) glideTo(pos(btn.main.body).x); return at;
     },
     done: () => flags.rang,
   },

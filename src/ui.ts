@@ -37,6 +37,7 @@ export function buildUI(onTidy: () => void) {
     tabsEl.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     tray.querySelectorAll<HTMLButtonElement>('[data-id]').forEach((b) => {
       const id = b.dataset.id!;
+    dropPick(); // a half-made rope never stays stuck in the air
       let on = id === input.tool;
       if (id in GRAV) on = world.gravity.y === G_BASE * GRAV[id];
       if (id === 'slow') on = G.slow;
@@ -61,7 +62,7 @@ export function buildUI(onTidy: () => void) {
     else if (id === 'slow') { G.slow = !G.slow; sfx.click(); }
     else if (id === 'night') { G.night = !G.night; sfx.sparkle(); }
     else if (id === 'tidy') { /* handled by hold */ }
-    else { dropPick(); input.tool = id; sfx.click(); document.body.dataset.tool = id; }
+    else { input.tool = id; sfx.click(); document.body.dataset.tool = id; }
     syncPressed();
   });
 
@@ -87,8 +88,8 @@ export function buildUI(onTidy: () => void) {
   undoB.innerHTML = ICONS.undo; pauseB.innerHTML = ICONS.pause; soundB.innerHTML = ICONS.soundOn;
   G.onUndoChange = () => { undoB.toggleAttribute('disabled', G.undo.length === 0); };
   G.onUndoChange();
-  undoB.onclick = () => { unlockAudio(); doUndo(); };
-  pauseB.onclick = () => { G.paused = !G.paused; pauseB.innerHTML = G.paused ? ICONS.play : ICONS.pause; pauseB.setAttribute('aria-pressed', String(G.paused)); $('stage').classList.toggle('paused', G.paused); };
+  undoB.onclick = () => { unlockAudio(); dropPick(); doUndo(); };
+  pauseB.onclick = () => { dropPick(); G.paused = !G.paused; pauseB.innerHTML = G.paused ? ICONS.play : ICONS.pause; pauseB.setAttribute('aria-pressed', String(G.paused)); $('stage').classList.toggle('paused', G.paused); };
   soundB.onclick = () => { unlockAudio(); setSound(!soundOn()); soundB.innerHTML = soundOn() ? ICONS.soundOn : ICONS.soundOff; soundB.setAttribute('aria-pressed', String(soundOn())); if (soundOn()) sfx.pop(); };
 
   input.onFull = () => { const s = $('shelf'); s.classList.remove('full'); void s.offsetWidth; s.classList.add('full'); };

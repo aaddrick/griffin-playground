@@ -67,13 +67,13 @@ async function boot() {
   // the park is saved on this device (never sent anywhere) and comes back next time,
   // as long as the screen is about the same size; otherwise a fresh starter park
   const SAVE = 'gp-save-v1';
-  let restored = false;
+  let restored = false, crashed = false;
   try {
     const raw = localStorage.getItem(SAVE);
     if (raw) { const sv = JSON.parse(raw); if (Math.abs(sv.S - G.S) < 0.02 && Math.abs(sv.H - G.H) < 40 && sv.batch?.specs?.length) { restore(sv.batch); restored = true; } }
   } catch (err) { console.warn('save not restored', err); /* a broken save just means a fresh park */ }
   if (!restored) starter();
-  const save = () => { try { const keep = G.ents.filter((e) => e.kind !== 'ground' && e.kind !== 'drop' && e.kind !== 'bubble'); localStorage.setItem(SAVE, JSON.stringify({ S: G.S, H: G.H, batch: snapshot(keep) })); } catch { /* storage full or off: fine */ } };
+  const save = () => { if (crashed) return; try { const keep = G.ents.filter((e) => e.kind !== 'ground' && e.kind !== 'drop' && e.kind !== 'bubble'); localStorage.setItem(SAVE, JSON.stringify({ S: G.S, H: G.H, batch: snapshot(keep) })); } catch { /* storage full or off: fine */ } };
   setInterval(save, 15000); addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   input.onGrabBuddy = tutorial.grabbed;
   startTutorial();
@@ -95,7 +95,8 @@ async function boot() {
         for (const e of [...G.ents]) if (e.alive) e.tick(dt);
         try { world.step(eq, hooks); } catch (err) {
           // the physics engine cannot recover from an internal panic: say oops and start fresh
-          console.error(err); G.paused = true;
+          // forget the save so a park that crashes is never loaded again
+          console.error(err); G.paused = true; crashed = true; try { localStorage.removeItem(SAVE); } catch { /* ignore */ }
           const s = document.getElementById('stage'); if (s) s.classList.add('oops');
           setTimeout(() => location.reload(), 900); return;
         }

@@ -266,8 +266,9 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     const t = makers.sword(b.handPos(b.hands[1]).x, b.handPos(b.hands[1]).y); b.grab(t, b.hands[1]); await wait(600);
     b.wave(); const busyWaves = b.waveT > 0; b.drop(t); removeEnt(t, { quiet: true }); await wait(1200); // a buddy holding a toy doesn't wave
     let tilt = 0, sp = 0;
-    for (let k = 0; k < 3; k++) { b.wave(); for (let i = 0; i < 30; i++) { await wait(50); for (const q of b.parts) { const v = q.body.linvel(); sp = Math.max(sp, Math.hypot(v.x, v.y)); } const a = b.p.chest.body.rotation(); tilt = Math.max(tilt, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))); } }
-    return { tiltDeg: Math.round(tilt * 57.3), speed: +sp.toFixed(1), S: +G.S.toFixed(2), busyWaves };
+    const trace = [];
+    for (let k = 0; k < 3; k++) { b.wave(); for (let i = 0; i < 30; i++) { await wait(50); for (const q of b.parts) { const v = q.body.linvel(); sp = Math.max(sp, Math.hypot(v.x, v.y)); } const a = b.p.chest.body.rotation(); tilt = Math.max(tilt, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))); if (i % 3 === 0) trace.push([k, i, +b.waveT.toFixed(1), Math.round(Math.atan2(Math.sin(a), Math.cos(a)) * 57), b.act, b.mood(), Math.round(pos(b.p.chest.body).x), Math.round(pos(b.p.chest.body).y), G.ents.length, G.gravMode, +b.muscle.toFixed(2)]); } }
+    return { tiltDeg: Math.round(tilt * 57.3), speed: +sp.toFixed(1), S: +G.S.toFixed(2), busyWaves, trace: tilt > 1 ? trace : undefined };
   });
   console.log(vp.name, 'wave', JSON.stringify(wave));
   if (wave.tiltDeg > 60 || wave.speed > 10 || wave.busyWaves) fail(`${vp.name}: waving tipped the buddy over ${JSON.stringify(wave)}`);
@@ -286,6 +287,11 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     const rk = makers.rocket(X(1), fy - 40 * S); await wait(500); const ry = pos(rk.main.body).y; rk.use(); let top = ry;
     for (let i = 0; i < 15; i++) { await wait(100); top = Math.min(top, pos(rk.main.body).y); }
     o.rocket = ry - top > 150 * S && rk.chute; await wait(4500); o.rocketLands = pos(rk.main.body).y > fy - 80 * S;
+    // a buddy glued to the rocket still gets a real ride up
+    const rb = makers.buddy(X(1) + 40 * S, fy - 60 * S); rb.brainT = 999; await wait(800);
+    window.__gp.glueParts(rb.p.chest, rk.main, pos(rk.main.body)); const ry2 = pos(rk.main.body).y; rk.use(); let top2 = ry2;
+    let rv = 0; for (let i = 0; i < 20; i++) { await wait(100); top2 = Math.min(top2, pos(rk.main.body).y); rv = Math.max(rv, Math.hypot(rb.p.chest.body.linvel().x, rb.p.chest.body.linvel().y)); }
+    o.rocketRider = ry2 - top2 > 100 * S; o.rocketRiderGentle = rv < 22; o.rocketRiderV = Math.round(rv); o.rocketRiderLift = Math.round(ry2 - top2); await wait(4500); removeEnt(rb, { quiet: true });
     const pup = makers.puppy(X(0), fy - 20 * S), bud = makers.bean(X(0) + 260 * S, fy); bud.brainT = 999; const px = pos(pup.main.body).x; await wait(3500);
     o.puppy = pos(pup.main.body).x - px > 40 * S;
     const wh = makers.whoopee(X(2), fy - 10 * S); await wait(300); makers.block(X(2), fy - 120 * S); await wait(800); o.whoopee = wh.cool > 0;
@@ -312,6 +318,24 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
   const after = await page.evaluate(() => window.__gp.G.ents.filter((e) => e.kind !== 'ground').length);
   console.log(vp.name, 'saved', before, 'restored', after);
   if (Math.abs(after - before) > 2) fail(`${vp.name}: the park did not come back after a reload`);
+  // tutorial: if the buddy was flung out of view, the camera glides to a buddy (no dead end)
+  const tut = await page.evaluate(async () => {
+    const { G, pos, removeEnt, startTutorial, tutorialStep, input } = window.__gp; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    G.follow = null; G.camGoal = NaN; G.camX = G.WW - G.W;
+    for (const e of [...G.ents]) if (e.kind === 'buddy' && pos(e.p.chest.body).x > G.camX - 40) removeEnt(e, { quiet: true });
+    startTutorial(true); input.onGrabBuddy(); await wait(2500);
+    const inView = G.ents.some((e) => e.kind === 'buddy' && pos(e.p.chest.body).x > G.camX + 20 && pos(e.p.chest.body).x < G.camX + G.W - 20);
+    const ghost = document.getElementById('ghost').classList.contains('on');
+    // a hand-made save with far too many buddies never goes past the body cap
+    const { restore, snapshot, world } = window.__gp; const bud = G.ents.find((e) => e.kind === 'buddy');
+    const one = snapshot([bud]); const big = { specs: [], links: [] };
+    for (let i = 0; i < 300; i++) big.specs.push({ ...one.specs[0], oid: 900000 + i, x: 100 + (i % 20) * 60, y: 100 });
+    restore(big); const capped = world.bodies.len() <= G.maxBodies;
+    return { step: tutorialStep(), inView, ghost, cam: Math.round(G.camX), capped };
+  });
+  console.log(vp.name, 'tutorial seek', JSON.stringify(tut));
+  if (!tut.capped) fail(`${vp.name}: restore went past the body cap`);
+  if (tut.step !== 1 || !tut.inView || !tut.ghost) fail(`${vp.name}: tutorial did not bring a buddy into view`);
   if (errs.length) fail(`${vp.name}: page errors ${errs.join(' | ')}`);
   await page.close();
 }
