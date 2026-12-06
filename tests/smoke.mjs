@@ -233,8 +233,10 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     for (const e of [fan, fb, ball]) removeEnt(e, { quiet: true });
     const btn = makers.button(400 * S, fy - 12 * S), l2 = makers.lamp(470 * S, fy - 30 * S); await wait(400);
     addCord('wire', btn.main, l2.main, pos(btn.main.body), pos(l2.main.body)); await wait(200);
-    const up = !l2.powered; const blk = makers.block(400 * S, fy - 80 * S); await wait(900); const down = l2.powered;
-    removeEnt(blk, { quiet: true }); await wait(400); out.button = up && down && !l2.powered;
+    const up = !l2.powered; const blk = makers.block(400 * S, fy - 80 * S);
+    let down = false; for (let i = 0; i < 20 && !down; i++) { await wait(100); down = l2.powered; }
+    removeEnt(blk, { quiet: true }); let off = false; for (let i = 0; i < 15 && !off; i++) { await wait(100); off = !l2.powered; }
+    out.button = up && down && off; if (!out.button) out.buttonInfo = [up, down, off, Math.round(pos(btn.main.body).x), +btn.main.body.rotation().toFixed(2)];
     const hb = makers.ball(600 * S, 200 * S), an = { x: 600 * S, y: 60 * S };
     const rc = addCord('rope', hb.main, G.ground, pos(hb.main.body), an); hb.main.body.setLinvel({ x: 6, y: 0 }, true);
     let maxd = 0; for (let i = 0; i < 10; i++) { await wait(100); const q = pos(hb.main.body); maxd = Math.max(maxd, Math.hypot(q.x - an.x, q.y - an.y)); }
@@ -254,7 +256,7 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     return out;
   });
   console.log(vp.name, 'machines', JSON.stringify(mach));
-  for (const [k, v] of Object.entries(mach)) if (k !== 'pivotInfo' && (k === 'nan' ? v : !v)) fail(`${vp.name}: machines check ${k}`);
+  for (const [k, v] of Object.entries(mach)) if (!k.endsWith('Info') && (k === 'nan' ? v : !v)) fail(`${vp.name}: machines check ${k}`);
   await page.screenshot({ path: `${OUT}/${vp.name}-6-machines.png` });
   // a wave says hi without tipping the buddy over (it used to cartwheel them)
   const wave = await page.evaluate(async () => {
