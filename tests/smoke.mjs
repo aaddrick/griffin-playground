@@ -289,8 +289,8 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     // a buddy glued to the rocket still gets a real ride up
     const rb = makers.buddy(X(1) + 40 * S, fy - 60 * S); rb.brainT = 999; await wait(800);
     window.__gp.glueParts(rb.p.chest, rk.main, pos(rk.main.body)); const ry2 = pos(rk.main.body).y; rk.use(); let top2 = ry2;
-    for (let i = 0; i < 15; i++) { await wait(100); top2 = Math.min(top2, pos(rk.main.body).y); }
-    o.rocketRider = ry2 - top2 > 100 * S; o.rocketRiderLift = Math.round(ry2 - top2); await wait(4500); removeEnt(rb, { quiet: true });
+    let rv = 0; for (let i = 0; i < 20; i++) { await wait(100); top2 = Math.min(top2, pos(rk.main.body).y); rv = Math.max(rv, Math.hypot(rb.p.chest.body.linvel().x, rb.p.chest.body.linvel().y)); }
+    o.rocketRider = ry2 - top2 > 100 * S; o.rocketRiderGentle = rv < 18; o.rocketRiderV = Math.round(rv); o.rocketRiderLift = Math.round(ry2 - top2); await wait(4500); removeEnt(rb, { quiet: true });
     const pup = makers.puppy(X(0), fy - 20 * S), bud = makers.bean(X(0) + 260 * S, fy); bud.brainT = 999; const px = pos(pup.main.body).x; await wait(3500);
     o.puppy = pos(pup.main.body).x - px > 40 * S;
     const wh = makers.whoopee(X(2), fy - 10 * S); await wait(300); makers.block(X(2), fy - 120 * S); await wait(800); o.whoopee = wh.cool > 0;

@@ -102,10 +102,13 @@ export class Rocket extends Ent {
     const b = this.main.body, s = G.S;
     if (this.fuel > 0) {
       this.fuel -= dt;
-      // lift a glued rider too (up to twice the rocket's weight), gently
-      let extra = 0; for (const gl of gluesOf(this.main)) { const o = gl.a === this.main ? gl.b : gl.a; if (o.ent !== this && o.ent.kind !== 'ground') for (const p of o.ent.parts) extra += p.body.mass(); }
-      const a = b.rotation(), up = { x: Math.sin(a), y: -Math.cos(a) }, m = b.mass() + Math.min(extra, b.mass() * 2);
-      b.applyImpulse({ x: up.x * m * 40 * dt, y: up.y * m * 40 * dt }, true);
+      // with glued riders, the rocket and riders rise together at a gentle, steady 8 m/s
+      const seen = new Set<Ent>();
+      for (const gl of gluesOf(this.main)) { const o = gl.a === this.main ? gl.b : gl.a; if (o.ent !== this && o.ent.kind !== 'ground') seen.add(o.ent); }
+      const a = b.rotation(), up = { x: Math.sin(a), y: -Math.cos(a) }, m = b.mass();
+      if (seen.size) {
+        for (const q of [this.main, ...[...seen].flatMap((e) => e.parts)]) { if (q.body.isFixed()) continue; const v = q.body.linvel(); q.body.setLinvel({ x: v.x * 0.95, y: v.y + (-8 - v.y) * 0.15 }, true); }
+      } else b.applyImpulse({ x: up.x * m * 40 * dt, y: up.y * m * 40 * dt }, true);
       b.setAngvel(b.angvel() * 0.8 - a * 0.3, true); // keep pointing up-ish
       if (Math.random() < 0.7) burst(toWorld(b, { x: 0, y: 34 * s }), 1, 'dot', pick([0xffc21a, 0xffffff, 0xd8d8d8]), 2);
       if (this.fuel <= 0) this.chute = true;
