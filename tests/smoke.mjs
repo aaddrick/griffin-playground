@@ -236,7 +236,7 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     const up = !l2.powered; const blk = makers.block(400 * S, fy - 80 * S);
     let down = false; for (let i = 0; i < 20 && !down; i++) { await wait(100); down = l2.powered; }
     removeEnt(blk, { quiet: true }); let off = false; for (let i = 0; i < 15 && !off; i++) { await wait(100); off = !l2.powered; }
-    out.button = up && down && off; if (!out.button) out.buttonInfo = [up, down, off, Math.round(pos(btn.main.body).x), +btn.main.body.rotation().toFixed(2)];
+    out.button = up && down && off; if (!out.button) { const on = []; window.__gp.world.contactPairsWith(btn.main.col, (c2) => { const q = G.byCol.get(c2.handle); if (q) on.push(q.ent.kind); }); out.buttonInfo = [up, down, off, Math.round(pos(btn.main.body).x), +btn.main.body.rotation().toFixed(2), on.join('/')]; }
     const hb = makers.ball(600 * S, 200 * S), an = { x: 600 * S, y: 60 * S };
     const rc = addCord('rope', hb.main, G.ground, pos(hb.main.body), an); hb.main.body.setLinvel({ x: 6, y: 0 }, true);
     let maxd = 0; for (let i = 0; i < 10; i++) { await wait(100); const q = pos(hb.main.body); maxd = Math.max(maxd, Math.hypot(q.x - an.x, q.y - an.y)); }

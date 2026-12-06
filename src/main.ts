@@ -121,7 +121,7 @@ async function boot() {
     syncGfx();
     const t = G.time;
     for (const e of G.ents) e.draw(t);
-    drawNight(); drawOverlay();
+    drawNight(dtReal); drawOverlay();
     drawZones(t); drawFx(); drawBubbles(); animateScene(t);
     moveCamera(); updateCamButtons();
     park.x = -Math.round(G.camX / G.PX); G.ui.x = -Math.round(G.camX / G.PX) * G.PX;
@@ -137,8 +137,8 @@ async function boot() {
   }
 
   /** night: a deep blue wash with stars, and lit lamps glowing through it */
-  function drawNight() {
-    G.dark += ((G.night ? 1 : 0) - G.dark) * 0.04;
+  function drawNight(dt: number) {
+    G.dark += ((G.night ? 1 : 0) - G.dark) * Math.min(1, dt * 2.4); // eases in about a second, at any frame rate
     const g = nightG; g.clear();
     if (G.dark < 0.01) return;
     g.rect(G.camX - 10, 0, G.W + 20, G.H).fill({ color: 0x14183a, alpha: 0.55 * G.dark });
