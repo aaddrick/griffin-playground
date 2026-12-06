@@ -29,3 +29,7 @@ from existing games. No network calls, analytics, ads or third-party scripts at 
 - First-time help is `src/tutorial.ts` (ghost hand: drag a buddy, give a toy, ring the doorbell;
   remembered in localStorage). The park auto-saves to localStorage (`gp-save-v1`, local only) and
   restores when the screen size matches. Playground composites live in `src/playground.ts`.
+- Flowing liquid lives in `src/liquid.ts`: water, lava and pebble drops are small frictionless Rapier balls
+  (not Ents, own cap `dropCap()`, excluded from `roomFor` via `G.liquidN`), with neighbour stickiness, a
+  gentle pull and a speed cap (no CCD). Tubs drink drops; buckets hold them and scoop from tubs; the tap
+  (faucet) pours when tapped on or powered. Lava drops only boing and soot buddies; lava + water = steam + pebble.

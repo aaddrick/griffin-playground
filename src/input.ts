@@ -1,6 +1,7 @@
 // Pointer input: one finger per thing, several fingers at once. Grabbing pulls
 // the touched point toward the finger with a soft spring, so letting go flings.
 import { world, pos, toM, toLocal, toWorld, V, PPM, RAPIER } from './physics';
+import { startPour, stopPour, poofLiquid } from './liquid';
 import { G, Ent, Part, makers, removeEnt, gluesOf, glueParts, unglue, touching, roomFor, burst, confetti, cords, addCord, removeCord, Cord } from './game';
 import { Character, Holdable, HAT_TOOLS } from './character';
 import { giveTo, Toy, Balloon } from './items';
@@ -78,6 +79,8 @@ export function bindInput(el: HTMLElement) {
     let part = partAt(p); const tool = input.tool;
     if (!CORD_TOOLS.has(tool) || (input.pick && input.pick.tool !== tool)) dropPick();
 
+    // pour water or lava where the finger presses, for as long as it presses
+    if (tool === 'water' || tool === 'lava') { startPour(e.pointerId, tool); return; }
     if (CORD_TOOLS.has(tool)) {
       const pk = input.pick;
       const ok = (q: Part | null) => !!q && (tool !== 'wire' || wireable(q.ent));
@@ -131,7 +134,7 @@ export function bindInput(el: HTMLElement) {
     }
 
     if (tool === 'poof') {
-      if (!part) return;
+      if (!part) { poofLiquid(p); return; }
       if (part.ent instanceof Character) part.ent.popAndReform();
       else if (part.ent.kind !== 'pad' || true) removeEnt(part.ent, { undoable: true });
       return;
@@ -201,7 +204,7 @@ export function bindInput(el: HTMLElement) {
   });
 
   const end = (e: PointerEvent) => {
-    pans.delete(e.pointerId);
+    pans.delete(e.pointerId); stopPour(e.pointerId);
     const g = grabs.get(e.pointerId);
     if (e.pointerType !== 'mouse') G.pointer.active = false;
     if (!g) return;

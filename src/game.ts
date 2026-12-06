@@ -60,6 +60,8 @@ export const G = {
   time: 0,
   undo: [] as Batch[],
   maxBodies: 420,
+  /** drops of liquid in the park (they have their own cap, see liquid.ts) */
+  liquidN: 0,
   onEntRemoved: (_e: Ent) => {},
   onUndoChange: () => {},
 };
@@ -84,7 +86,7 @@ export function addPart(ent: Ent, o: BodyOpts, draw: (g: Graphics) => void, role
 export function register<T extends Ent>(e: T): T { G.ents.push(e); return e; }
 
 export function bodyCount() { return world.bodies.len(); }
-export const roomFor = (n: number) => bodyCount() + n <= G.maxBodies;
+export const roomFor = (n: number) => bodyCount() - G.liquidN + n <= G.maxBodies;
 
 export function removeEnt(e: Ent, opts: { undoable?: boolean; quiet?: boolean } = {}) {
   if (!e.alive) return;

@@ -77,6 +77,7 @@ export const sfx = {
   whoosh: () => ok('whoosh', 200) && noise(0.6, 0.35, 'bandpass', 900, 0.8),
   boom: () => ok('boom', 120) && osc('sine', 120, 50, 0.3, 0.4),
   ding: () => ok('ding', 300) && (osc('sine', 1320, 1300, 0.5, 0.18), osc('sine', 1046, 1040, 0.7, 0.16, 0.28)),
+  hiss: () => ok('hiss', 200) && noise(0.35, 0.18, 'highpass', 3500, 0.6),
   click: () => ok('click', 30) && osc('triangle', 1300, 1100, 0.04, 0.12),
   glue: () => ok('glue', 60) && (noise(0.12, 0.25, 'lowpass', 900, 3), osc('sine', 300, 500, 0.12, 0.12)),
   full: () => ok('full', 300) && (osc('square', 220, 200, 0.12, 0.08), osc('square', 180, 160, 0.14, 0.08, 0.13)),

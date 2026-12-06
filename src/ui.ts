@@ -1,6 +1,7 @@
 // The toy shelf: picture-only buttons in eight tabs, plus undo, pause and sound.
 import { ICONS } from './icons';
 import { input, dropPick } from './input';
+import { clearLiquid } from './liquid';
 import { G, doUndo, removeEnt, pushUndo, snapshot } from './game';
 import { world, G_BASE } from './physics';
 import { zones } from './zones';
@@ -11,10 +12,10 @@ const TABS: { id: string; icon: string; label: string; items: [string, string][]
   { id: 'friends', icon: 'tabFriends', label: 'Friends', items: [['buddy', 'Buddy'], ['bean', 'Little round buddy'], ['stretch', 'Tall buddy'], ['robot', 'Robot buddy'], ['puppy', 'Puppy'], ['duck', 'Rubber duck'], ['balloon', 'Balloon'], ['ball', 'Ball']] },
   { id: 'dress', icon: 'tabDress', label: 'Dress up', items: [['hatTop', 'Top hat'], ['hatCrown', 'Crown'], ['hatBeanie', 'Beanie'], ['hatFlower', 'Flower'], ['hatProp', 'Propeller hat'], ['hatBow', 'Bow'], ['hatOff', 'No hat']] },
   { id: 'toys', icon: 'tabToys', label: 'Toys', items: [['squirter', 'Water squirter'], ['sword', 'Foam sword'], ['wand', 'Bubble wand'], ['popper', 'Confetti popper'], ['maraca', 'Shaker'], ['horn', 'Honker'], ['icecream', 'Ice cream'], ['umbrella', 'Umbrella'], ['rocket', 'Rocket']] },
-  { id: 'play', icon: 'tabPlay', label: 'Play', items: [['swing', 'Swing'], ['slide', 'Slide'], ['seesaw', 'See-saw'], ['pad', 'Bouncy pad'], ['beachball', 'Beach ball'], ['whoopee', 'Whoopee cushion'], ['cushion', 'Cushion'], ['car', 'Toy car'], ['wagon', 'Wagon']] },
+  { id: 'play', icon: 'tabPlay', label: 'Play', items: [['swing', 'Swing'], ['slide', 'Slide'], ['seesaw', 'See-saw'], ['pad', 'Bouncy pad'], ['beachball', 'Beach ball'], ['whoopee', 'Whoopee cushion'], ['cushion', 'Cushion'], ['car', 'Toy car'], ['wagon', 'Wagon'], ['bucket', 'Bucket']] },
   { id: 'build', icon: 'tabBuild', label: 'Build', items: [['block', 'Block'], ['plank', 'Plank'], ['wall', 'Wall'], ['floor', 'Floor'], ['roof', 'Roof'], ['window', 'Window'], ['door', 'Door'], ['stairs', 'Stairs'], ['ramp', 'Ramp'], ['bed', 'Bed'], ['table', 'Table'], ['chair', 'Chair']] },
-  { id: 'machines', icon: 'tabMachines', label: 'Machines', items: [['wire', 'Wire'], ['battery', 'Battery'], ['button', 'Button'], ['lever', 'Lever'], ['timer', 'Blinker'], ['lamp', 'Lamp'], ['bell', 'Bell'], ['fan', 'Fan'], ['wheel', 'Wheel'], ['motor', 'Motor wheel']] },
-  { id: 'world', icon: 'tabWorld', label: 'World', items: [['earth', 'Earth gravity'], ['moon', 'Moon gravity'], ['float', 'Floaty'], ['slow', 'Slow motion'], ['night', 'Day and night'], ['tidy', 'Hold to tidy up']] },
+  { id: 'machines', icon: 'tabMachines', label: 'Machines', items: [['wire', 'Wire'], ['battery', 'Battery'], ['button', 'Button'], ['lever', 'Lever'], ['timer', 'Blinker'], ['lamp', 'Lamp'], ['bell', 'Bell'], ['fan', 'Fan'], ['wheel', 'Wheel'], ['motor', 'Motor wheel'], ['faucet', 'Tap']] },
+  { id: 'world', icon: 'tabWorld', label: 'World', items: [['water', 'Pour water'], ['lava', 'Pour lava'], ['earth', 'Earth gravity'], ['moon', 'Moon gravity'], ['float', 'Floaty'], ['slow', 'Slow motion'], ['night', 'Day and night'], ['tidy', 'Hold to tidy up']] },
 ];
 const GRAV: Record<string, number> = { earth: 1, moon: 0.3, float: 0 };
 
@@ -97,6 +98,7 @@ export function buildUI(onTidy: () => void) {
 }
 
 export function tidyAll() {
+  clearLiquid();
   for (const e of [...G.ents]) if (e.kind === 'drop' || e.kind === 'bubble') removeEnt(e, { quiet: true });
   const keep = [...G.ents];
   const batch = snapshot(keep);
