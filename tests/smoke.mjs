@@ -266,8 +266,9 @@ for (const vp of [{ name: 'desktop', width: 1200, height: 760 }, { name: 'phone'
     const t = makers.sword(b.handPos(b.hands[1]).x, b.handPos(b.hands[1]).y); b.grab(t, b.hands[1]); await wait(600);
     b.wave(); const busyWaves = b.waveT > 0; b.drop(t); removeEnt(t, { quiet: true }); await wait(1200); // a buddy holding a toy doesn't wave
     let tilt = 0, sp = 0;
-    for (let k = 0; k < 3; k++) { b.wave(); for (let i = 0; i < 30; i++) { await wait(50); for (const q of b.parts) { const v = q.body.linvel(); sp = Math.max(sp, Math.hypot(v.x, v.y)); } const a = b.p.chest.body.rotation(); tilt = Math.max(tilt, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))); } }
-    return { tiltDeg: Math.round(tilt * 57.3), speed: +sp.toFixed(1), S: +G.S.toFixed(2), busyWaves };
+    const trace = [];
+    for (let k = 0; k < 3; k++) { b.wave(); for (let i = 0; i < 30; i++) { await wait(50); for (const q of b.parts) { const v = q.body.linvel(); sp = Math.max(sp, Math.hypot(v.x, v.y)); } const a = b.p.chest.body.rotation(); tilt = Math.max(tilt, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))); if (i % 3 === 0) trace.push([k, i, +b.waveT.toFixed(1), Math.round(Math.atan2(Math.sin(a), Math.cos(a)) * 57), b.act, b.mood(), Math.round(pos(b.p.chest.body).x), Math.round(pos(b.p.chest.body).y), G.ents.length, G.gravMode, +b.muscle.toFixed(2)]); } }
+    return { tiltDeg: Math.round(tilt * 57.3), speed: +sp.toFixed(1), S: +G.S.toFixed(2), busyWaves, trace: tilt > 1 ? trace : undefined };
   });
   console.log(vp.name, 'wave', JSON.stringify(wave));
   if (wave.tiltDeg > 60 || wave.speed > 10 || wave.busyWaves) fail(`${vp.name}: waving tipped the buddy over ${JSON.stringify(wave)}`);
